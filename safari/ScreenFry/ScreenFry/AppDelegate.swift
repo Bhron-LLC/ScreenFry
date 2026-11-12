@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import SafariServices
 import UniformTypeIdentifiers
-#if canImport(Sparkle)
+#if canImport(Sparkle) && !APPSTORE
 import Sparkle
 #endif
 
@@ -96,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var extensionIdentifier: String { (Bundle.main.bundleIdentifier ?? "com.screenfry.ScreenFry") + ".Extension" }
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
-    #if canImport(Sparkle)
+    #if canImport(Sparkle) && !APPSTORE
     /// In-app updates from GitHub Releases. They stay off until a signing key is configured
     /// (SUPublicEDKey), so an unconfigured build can never install an unverified download.
     private lazy var updater = SPUStandardUpdaterController(
@@ -153,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             || AppLoadouts.all().contains { $0 != nil }
             || SettingsBrowser.allCases.contains { SettingsTransfer.checkIn($0) != nil }
         offerPresetsOnShow = AppPresets.shouldOffer(existingInstall: existingInstall)
-        #if canImport(Sparkle)
+        #if canImport(Sparkle) && !APPSTORE
         _ = updater
         #endif
         buildWindow()
@@ -168,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             betaState: { Self.updatesConfigured ? BetaChannel.enabled : nil },
             onToggleBeta: { [weak self] in self?.toggleBeta(nil) })
         LoginItem.turnOnByDefaultOnce()
-        #if canImport(Sparkle)
+        #if canImport(Sparkle) && !APPSTORE
         if Self.updatesConfigured {
             // Just updated (in the background or from Sparkle's window): look again straight
             // away, so a version released since the one downloaded follows now, not an hour later.
@@ -461,6 +461,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         titles.spacing = 2
         let updateButton = NSButton(title: "Check for Updates…", target: self, action: #selector(checkForUpdates(_:)))
         updateButton.bezelStyle = .rounded
+        // The App Store updates its copy itself.
+        updateButton.isHidden = Flavor.current == .appStore
         if !Self.updatesConfigured {
             updateButton.toolTip = "Open ScreenFry releases to check for a newer download."
         }
@@ -520,7 +522,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.refreshState()
             }
             chromeConfirmation.state = UserDefaults.standard.bool(forKey: Self.chromeConfirmedKey) ? .on : .off
-            let steps: [NSView] = [
+            let steps: [NSView] = Flavor.current.usesChromeWebStore ? webStoreSteps() : [
                 stepRow(1, "Open the Extensions page.", action: button("Open Chrome Extensions", #selector(openChromeExtensions(_:)), primary: true)),
                 stepRow(2, "Turn on Developer mode (top-right switch on that page).", bold: "top-right switch"),
                 developerModeScreenshots(),
@@ -714,6 +716,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return label
     }
 
+    private func webStoreSteps() -> [NSView] {
+        var steps: [NSView] = [
+            stepRow(1, "Open ScreenFry in the Chrome Web Store.", action: button("Open Chrome Web Store", #selector(openChromeWebStore(_:)), primary: true)),
+            stepRow(2, "Click Add to Chrome, then Add extension.", bold: "Add to Chrome"),
+            helperLabel("Pin ScreenFry from Chrome’s puzzle-piece menu. Once ScreenFry runs in Chrome it checks in with this app, and this card shows it’s connected."),
+        ]
+        if FileManager.default.fileExists(atPath: ChromeInstaller.folder.path) {
+            steps.append(helperLabel("Using ScreenFry in Developer mode already? The two keep separate settings. Before adding the Web Store version, press Save ScreenFry Setup in Loadouts below. Once it’s added, press Use in All Browsers, then remove the Developer mode copy (the one with “Load unpacked” details) from Chrome’s Extensions page."))
+        }
+        return steps
+    }
+
     /// Developer mode off → on, as Chrome shows it. Both pictures open Chrome's Extensions page.
     private func developerModeScreenshots() -> NSView {
         func screenshot(_ name: String, caption: String) -> NSButton {
@@ -816,7 +830,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if let checkIn = chromeCheckIn {
             // Proof from Chrome itself. An app update lands once Chrome runs: the extension
             // reloads when it sees the new build (Chrome must be open for that).
-            let current = checkIn.version.isEmpty || checkIn.version == version
+            let fromStore = SettingsTransfer.extensionId(.chrome) == ChromeNativeHost.storeExtensionID
+            let current = fromStore || checkIn.version.isEmpty || checkIn.version == version
             chromeRestartButton.isHidden = current
             chromeStatus.stringValue = current
                 ? "Connected · ScreenFry \(checkIn.version.isEmpty ? version : checkIn.version)"
@@ -828,6 +843,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if chromeDropAccepted {
             chromeStatus.stringValue = "Folder dropped — confirm below"
             chromeDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
+        } else if Flavor.current.usesChromeWebStore {
+            chromeStatus.stringValue = "Ready to add from the Chrome Web Store"
+            chromeDot.layer?.backgroundColor = Self.ember.cgColor
         } else if ChromeInstaller.installedVersion != nil {
             chromeStatus.stringValue = "Ready to add to Chrome"
             chromeDot.layer?.backgroundColor = Self.ember.cgColor
@@ -933,7 +951,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let chrome = sender.tag == 1
         let bundleID = chrome ? Self.chromeBundleID : "com.apple.Safari"
         let address = chrome
-            ? "chrome-extension://\(SettingsTransfer.extensionId(.chrome) ?? ChromeInstaller.unpackedExtensionId)/dashboard.html#settings"
+            ? "chrome-extension://\(SettingsTransfer.extensionId(.chrome) ?? (Flavor.current.usesChromeWebStore ? ChromeNativeHost.storeExtensionID : ChromeInstaller.unpackedExtensionId))/dashboard.html#settings"
             : "https://open.screenfry.invalid/settings"
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID),
               let page = URL(string: address) else { return }
@@ -945,6 +963,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openSafariSettings(_ sender: Any?) {
         SFSafariApplication.showPreferencesForExtension(withIdentifier: extensionIdentifier) { error in
             if let error { NSLog("ScreenFry: unable to open Safari settings: \(error.localizedDescription)") }
+        }
+    }
+
+    @objc private func openChromeWebStore(_ sender: Any?) {
+        guard let chrome = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.chromeBundleID) else { return }
+        NSWorkspace.shared.open([Flavor.chromeWebStoreURL], withApplicationAt: chrome, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if let error { NSLog("ScreenFry: unable to open the Chrome Web Store: \(error.localizedDescription)") }
         }
     }
 
@@ -999,7 +1024,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     enum UpdateMode: Int { case off, check, install }
 
     var updateMode: UpdateMode? {
-        #if canImport(Sparkle)
+        #if canImport(Sparkle) && !APPSTORE
         guard Self.updatesConfigured else { return nil }
         let u = updater.updater
         return !u.automaticallyChecksForUpdates ? .off : u.automaticallyDownloadsUpdates ? .install : .check
@@ -1089,7 +1114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         channelControl.selectedSegment = BetaChannel.enabled ? 1 : 0
         for item in modeMenuItems { item.state = item.tag == mode.rawValue ? .on : .off }
         for item in channelMenuItems { item.state = (item.tag == 1) == BetaChannel.enabled ? .on : .off }
-        #if canImport(Sparkle)
+        #if canImport(Sparkle) && !APPSTORE
         lastCheckedLabel.stringValue = updater.updater.lastUpdateCheckDate.map {
             "Last checked " + $0.formatted(.relative(presentation: .named)) + " (" + $0.formatted(date: .omitted, time: .shortened) + ")"
         } ?? "Not checked yet"
@@ -1103,7 +1128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Installing by itself asks first (a second step, so it's never turned on by accident).
     func setUpdateMode(_ mode: UpdateMode) {
-        #if canImport(Sparkle)
+        #if canImport(Sparkle) && !APPSTORE
         guard Self.updatesConfigured, let current = updateMode else { return }
         if mode == .install, current != .install {
             let alert = NSAlert()
@@ -1130,7 +1155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// which turns installing on without ScreenFry's "are you sure". When that happened, ask now
     /// (once its window is done); "Cancel" goes back to Check.
     private func confirmInstallChosenElsewhere() {
-        #if canImport(Sparkle)
+        #if canImport(Sparkle) && !APPSTORE
         let d = UserDefaults.standard
         guard Self.updatesConfigured, let mode = updateMode else { return }
         if d.object(forKey: Self.confirmedModeKey) == nil {
@@ -1193,14 +1218,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func toggleBeta(_ sender: Any?) {
-        #if canImport(Sparkle)
+        #if canImport(Sparkle) && !APPSTORE
         guard Self.updatesConfigured else { return }
         if BetaChannel.enabled { leaveBeta() } else { joinBeta() }
         #endif
         showUpdateState()
     }
 
-    #if canImport(Sparkle)
+    #if canImport(Sparkle) && !APPSTORE
     private func joinBeta() {
         let alert = NSAlert()
         alert.messageText = "Turn on experimental beta features?"
@@ -1296,7 +1321,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSWorkspace.shared.open(URL(string: "https://github.com/Bhron-LLC/ScreenFry/releases")!)
             return
         }
-        #if canImport(Sparkle)
+        #if canImport(Sparkle) && !APPSTORE
         // An update already downloaded in the background: install it now (Sparkle won't start
         // another check while it waits). ScreenFry reopens on the new version.
         if pendingInstall != nil {
@@ -1587,8 +1612,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
         let id = Bundle.main.bundleIdentifier ?? "com.screenfry.ScreenFry"
-        // Unregister the Safari extension first so Safari drops it right away.
-        if let appex = Bundle.main.builtInPlugInsURL?.appendingPathComponent("ScreenFry Extension.appex") {
+        // Unregister the Safari extension first so Safari drops it right away (the sandboxed
+        // Mac App Store copy can't run pluginkit; deleting the app does it there).
+        if Flavor.current != .appStore, let appex = Bundle.main.builtInPlugInsURL?.appendingPathComponent("ScreenFry Extension.appex") {
             let task = Process()
             task.executableURL = URL(fileURLWithPath: "/usr/bin/pluginkit")
             task.arguments = ["-r", appex.path]
@@ -1633,7 +1659,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let container = home.appendingPathComponent("Library/Containers/\(extensionIdentifier)")
         let containerLeft = erase && fm.fileExists(atPath: container.path)
         if containerLeft { NSWorkspace.shared.activateFileViewerSelecting([container]) }
-        NSWorkspace.shared.recycle([Bundle.main.bundleURL]) { _, error in
+        // The sandboxed Mac App Store copy can't move itself; it asks to be dragged to the Trash.
+        let trash: (@escaping ([URL: URL], Error?) -> Void) -> Void = Flavor.current == .appStore
+            ? { done in done([:], CocoaError(.fileWriteNoPermission)) }
+            : { done in NSWorkspace.shared.recycle([Bundle.main.bundleURL], completionHandler: done) }
+        trash { _, error in
             DispatchQueue.main.async {
                 let done = NSAlert()
                 let finder = containerLeft
@@ -1667,7 +1697,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(aboutItem)
         let update = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates(_:)), keyEquivalent: "")
         update.target = self
-        appMenu.addItem(update)
+        if Flavor.current != .appStore { appMenu.addItem(update) }
         if Self.updatesConfigured {
             let (modeItem, modeItems) = Self.choiceMenu("Automatic Updates", ["Off", "Check for Updates", "Install Automatically"], target: self, action: #selector(modeChanged(_:)))
             appMenu.addItem(modeItem)
@@ -1780,7 +1810,7 @@ extension AppDelegate {
     /// The window closed: look for an update now, since background checks wait while it's
     /// open (see `updater(_:mayPerform:)`). With automatic installs on, it installs right away.
     func checkSkippedUpdates() {
-        #if canImport(Sparkle)
+        #if canImport(Sparkle) && !APPSTORE
         guard Self.updatesConfigured, updater.updater.automaticallyDownloadsUpdates,
               updater.updater.canCheckForUpdates else { return }
         skippedCheck = false
@@ -1789,7 +1819,7 @@ extension AppDelegate {
     }
 }
 
-#if canImport(Sparkle)
+#if canImport(Sparkle) && !APPSTORE
 /// Update notices: when Sparkle finds a newer version, the menu bar icon turns orange and its
 /// menu offers the update. A check you start yourself still shows Sparkle's window; a
 /// scheduled one only does when ScreenFry is in front ("gentle reminders"), since ScreenFry
