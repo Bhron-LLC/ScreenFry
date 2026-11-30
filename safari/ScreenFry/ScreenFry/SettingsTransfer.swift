@@ -14,9 +14,11 @@ enum SettingsBrowser: String, CaseIterable {
         case .chrome:
             return SettingsBridge.local("Chrome")
         case .safari:
+            // The Mac App Store app is sandboxed too: it meets the extension in their App Group.
+            if let shared = SettingsBridge.safari() { return shared }
             // The Safari extension is sandboxed, so its handler writes inside its container.
             let id = (Bundle.main.bundleIdentifier ?? "com.screenfry.ScreenFry") + ".Extension"
-            return SettingsBridge(directory: FileManager.default.homeDirectoryForCurrentUser
+            return SettingsBridge(directory: Home.real
                 .appendingPathComponent("Library/Containers/\(id)/Data/Library/Application Support/ScreenFry/Bridge/Safari", isDirectory: true))
         }
     }
@@ -99,8 +101,27 @@ enum SettingsTransfer {
         SettingsBridge.write(["requestedAt": ISO8601DateFormatter().string(from: Date())], to: bridge.eraseURL)
     }
 
-    static func eraseSent(_ browser: SettingsBrowser) -> Bool {
-        FileManager.default.fileExists(atPath: browser.bridge.eraseSentURL.path)
+    /// How recently a copy must have checked in for Erase Everything to wait for it. Copies
+    /// check in about once a minute while the browser runs.
+    static let activeCopyWindow: TimeInterval = 10 * 60
+
+    /// Whether every copy of ScreenFry in the browser has been handed the erase request: each
+    /// copy that checked in within `activeCopyWindow` before the request, or since. Chrome can
+    /// run two (the unpacked one and the Web Store one), sharing this bridge.
+    static func eraseSent(_ browser: SettingsBrowser) -> Bool { eraseSent(in: browser.bridge) }
+
+    static func eraseSent(in bridge: SettingsBridge) -> Bool {
+        guard let sent = SettingsBridge.read(bridge.eraseSentURL) else { return false }
+        let sentTo = Set(sent["extensionIds"] as? [String] ?? [])
+        let requested = (SettingsBridge.read(bridge.eraseURL)?["requestedAt"] as? String)
+            .flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date()
+        let copies = SettingsBridge.read(bridge.copiesURL) as? [String: String] ?? [:]
+        let active = copies.compactMap { id, at -> String? in
+            guard let date = ISO8601DateFormatter().date(from: at),
+                  date > requested.addingTimeInterval(-activeCopyWindow) else { return nil }
+            return id
+        }
+        return Set(active).isSubset(of: sentTo)
     }
 }
 
@@ -142,9 +163,10 @@ enum ChromeNativeHost {
         try? FileHandle.standardOutput.write(contentsOf: framed)
     }
 
-    /// Chrome's native messaging manifest for the current user.
+    /// Chrome's native messaging manifest for the current user (outside the sandbox's
+    /// container: the Mac App Store app may write here, `ScreenFry AppStore.entitlements`).
     static var manifestURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
+        Home.real
             .appendingPathComponent("Library/Application Support/Google/Chrome/NativeMessagingHosts/\(name).json")
     }
 
@@ -157,7 +179,20 @@ enum ChromeNativeHost {
             .joined()
     }
 
-    /// Lets the ScreenFry folder's extension (and nothing else) talk to this app.
+    /// ScreenFry's Chrome Web Store extension (an Unlisted item for now). Its ID is fixed by
+    /// the store, so it's the same on every Mac.
+    static let storeExtensionID = "epoooaclakcopjgkplhmbffbgcjhmdfe"
+
+    /// The extensions allowed to talk to this app: the ScreenFry folder's unpacked copy and
+    /// the Chrome Web Store copy (nothing else).
+    static var allowedOrigins: [String] {
+        // The sandboxed Mac App Store copy has no unpacked folder (its path would point into
+        // the app's container), so only the Web Store copy can reach it.
+        (Flavor.current == .appStore ? [storeExtensionID] : [unpackedExtensionID(path: ChromeInstaller.folder.path), storeExtensionID])
+            .map { "chrome-extension://\($0)/" }
+    }
+
+    /// Lets ScreenFry's own Chrome extensions talk to this app.
     static func register() throws {
         guard let executable = Bundle.main.executablePath else { return }
         let manifest: [String: Any] = [
@@ -165,7 +200,7 @@ enum ChromeNativeHost {
             "description": "ScreenFry check-ins, reset and erase",
             "path": executable,
             "type": "stdio",
-            "allowed_origins": ["chrome-extension://\(unpackedExtensionID(path: ChromeInstaller.folder.path))/"],
+            "allowed_origins": allowedOrigins,
         ]
         try FileManager.default.createDirectory(at: manifestURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let existing = SettingsBridge.read(manifestURL),

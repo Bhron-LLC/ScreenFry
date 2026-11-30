@@ -89,12 +89,14 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(entry("Open ScreenFry", #selector(open)))
         menu.addItem(.separator())
-        menu.addItem(entry("Check for Updates…", #selector(check)))
+        if Flavor.current != .appStore { menu.addItem(entry("Check for Updates…", #selector(check))) }
         (modeItem, modeItems) = AppDelegate.choiceMenu("Automatic Updates", ["Off", "Check for Updates", "Install Automatically"], target: self, action: #selector(pickMode(_:)))
+        modeItem.isHidden = Flavor.current == .appStore
         menu.addItem(modeItem)
         login = entry("Start at Login", #selector(toggleLogin))
         menu.addItem(login)
         (beta, channelItems) = AppDelegate.choiceMenu("Update Channel", ["Stable", "Beta (Experimental)"], target: self, action: #selector(pickChannel(_:)))
+        beta.isHidden = Flavor.current == .appStore
         menu.addItem(beta)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit ScreenFry", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

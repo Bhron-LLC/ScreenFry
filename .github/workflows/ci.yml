@@ -55,6 +55,13 @@ jobs:
           CODE_SIGNING_ALLOWED=NO build
       - name: Verify Safari package and generated entitlements
         run: node scripts/verify-safari.mjs dist/safari/Build/Products/Debug/ScreenFry.app
+      - name: Compile the Mac App Store edition without signing
+        run: >-
+          xcodebuild -project safari/ScreenFry/ScreenFry.xcodeproj
+          -scheme "ScreenFry App Store" -configuration Debug -derivedDataPath dist/appstore
+          CODE_SIGNING_ALLOWED=NO build
+      - name: Verify the Mac App Store package
+        run: node scripts/verify-safari.mjs dist/appstore/Build/Products/Debug/ScreenFry.app
 
   dmg:
     name: Test download (disk image)
