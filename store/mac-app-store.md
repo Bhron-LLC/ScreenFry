@@ -1,4 +1,4 @@
-# Mac App Store listing (draft)
+# Mac App Store listing
 
 Fill these into [App Store Connect](https://appstoreconnect.apple.com/apps/6834149513/distribution/info) → Apps → ScreenFry (macOS, Apple ID `6834149513`; created November 12, 2026, with the App Information and version page filled in from this file). Upload builds with `npm run appstore -- upload` (docs/MAC_APP_STORE.md, which lists what's still to do).
 
@@ -33,7 +33,7 @@ Fill these into [App Store Connect](https://appstoreconnect.apple.com/apps/68341
 >
 > ScreenFry works in Safari, and in Chrome with ScreenFry from the Chrome Web Store. The app sets both up, shows that each is connected, and keeps your loadouts for all of them.
 >
-> Everything stays on your Mac: no account, no server, no analytics, and no record of the websites you visit. Every control starts off, so nothing changes until you choose.
+> Everything stays on your Mac: no account, no server, no analytics, and no browsing history, page contents or messages collected. Usage totals and settings stay on your Mac. Every control starts off, so nothing changes until you choose.
 
 **Keywords (100 characters):** focus,screen time,youtube,shorts,feed,blocker,limit,distraction,productivity,reels,social media
 

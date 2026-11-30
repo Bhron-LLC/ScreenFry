@@ -75,6 +75,8 @@ async function open(url, width, height) {
 async function shot(page, name) {
   await cdp("Page.bringToFront", {}, page.sessionId);
   await evaluate(page.sessionId, "document.fonts.ready.then(() => true)");
+  if (await evaluate(page.sessionId, "Boolean(document.querySelector('[role=dialog][aria-modal=true]'))"))
+    throw Error(`${name}: an open dialog would obscure the screenshot`);
   const { data } = await cdp("Page.captureScreenshot", { format: "png" }, page.sessionId);
   writeFileSync(join(out, name), Buffer.from(data, "base64"));
   console.log(`Wrote dist/store/${name}`);
@@ -98,6 +100,7 @@ try {
   // A sample setup: a few feeds hidden, limits, two windows, one earn goal, named loadouts.
   await must({ type: "COMPLETE_ONBOARDING" });
   await must({ type: "PASSWORD_PROMPT_SEEN" });
+  await must({ type: "PRESETS_OFFERED" });
   const state = await must({ type: "GET_STATE" });
   const feeds = state.feedSettings;
   const on = (site, keys) => keys.forEach((k) => k in feeds.sites[site] && (feeds.sites[site][k] = true));

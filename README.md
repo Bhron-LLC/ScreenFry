@@ -8,6 +8,8 @@
 
 <img src="docs/images/websites.png" width="820" alt="ScreenFry's Websites page: YouTube's controls, with a daily limit, feed switches and the Shorts choice" />
 
+The **Mac App Store edition**, including the Safari extension, has been submitted as **1.0.5 (51)** and is awaiting Apple’s review. It uses App Store updates and Chrome’s Web Store extension. [Submission and build notes](docs/MAC_APP_STORE.md).
+
 ## What it does
 
 | | |
