@@ -64,6 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
     private var installerVolume: URL?
     private var transferStatus: [SettingsBrowser: NSTextField] = [:]
+    /// Restore Previous Setup, per browser: shown when its ScreenFry storage was wiped.
+    private var restoreRows: [SettingsBrowser: NSView] = [:]
+    private var safariGuardTimer: Timer?
     /// This Mac's loadouts, sent to every browser.
     private lazy var loadoutsPanel = AppLoadoutsPanel(browsers: transferBrowsers, window: window)
     /// Presets for every browser, at the top right of the Loadouts card.
@@ -199,6 +202,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             warnAboutOtherCopies()
         }
         refreshState()
+        guardSafariExtension()
+        // Other copies of ScreenFry can get registered at any time (an installer disk opened,
+        // a build), so look again every few minutes.
+        safariGuardTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+            self?.guardSafariExtension()
+        }
         // Browsers check in about once a minute; keep their status current.
         transferTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             if let self { AppPresets.deliver(to: self.transferBrowsers) }
@@ -1326,7 +1335,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         separator.boxType = .separator
         let status = helperLabel("")
         transferStatus[browser] = status
-        return [separator, status]
+        let restore = button("Restore Previous Setup", #selector(restorePreviousSetup(_:)), primary: true)
+        let dismiss = button("Not Now", #selector(dismissPreviousSetup(_:)), primary: false)
+        restore.tag = SettingsBrowser.allCases.firstIndex(of: browser) ?? 0
+        dismiss.tag = restore.tag
+        let row = NSStackView(views: [restore, dismiss])
+        row.spacing = 8
+        row.isHidden = true
+        restoreRows[browser] = row
+        return [separator, status, row]
+    }
+
+    // MARK: Safari safety
+
+    /// Keeps Safari on this app's copy of the ScreenFry extension (see SafariExtensionGuard),
+    /// and says so when it had been moved to another copy.
+    private func guardSafariExtension() {
+        guard !Self.isTestCopy else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard SafariExtensionGuard.claim() else { return }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.notice.stringValue = "Safari was using another copy of ScreenFry (a test build or an old copy), which can turn ScreenFry off there. It’s back on this one: if ScreenFry is off in Safari, turn it on again in Safari Settings → Extensions."
+                self.notice.isHidden = false
+            }
+        }
+    }
+
+    @objc private func restorePreviousSetup(_ sender: NSButton) {
+        let browser = SettingsBrowser.allCases[sender.tag]
+        guard let lost = SetupKeeper.lost(browser) else { return }
+        do {
+            try SettingsTransfer.queueSetup(browser, code: lost.code, name: "your previous setup")
+            SetupKeeper.forget(browser)
+        } catch {
+            showAlert("Couldn’t restore it", "ScreenFry couldn’t write the request for \(browser.name).")
+        }
+        refreshTransferStatus()
+    }
+
+    @objc private func dismissPreviousSetup(_ sender: NSButton) {
+        SetupKeeper.forget(SettingsBrowser.allCases[sender.tag])
+        refreshTransferStatus()
     }
 
     private func refreshTransferStatus() {
@@ -1337,6 +1387,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Date().timeIntervalSince(date) < 60 ? "just now" : relative.localizedString(for: date, relativeTo: Date())
         }
         for (browser, label) in transferStatus {
+            SetupKeeper.observe(browser)
             var lines: [String] = []
             if let checkIn = SettingsTransfer.checkIn(browser) {
                 lines.append("ScreenFry in \(browser.name) last checked in \(ago(checkIn.at)).")
@@ -1354,6 +1405,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     ? "Reset to defaults \(ago(at))."
                     : "\(browser.name) didn’t reset: \(result.error ?? "unknown error")")
             }
+            let lost = SetupKeeper.lost(browser)
+            if let lost {
+                lines.append("ScreenFry in \(browser.name) started over with empty storage, so its settings were lost. Restore the setup it had \(ago(lost.at))? It applies the next time ScreenFry there checks in.")
+            }
+            restoreRows[browser]?.isHidden = lost == nil
             label.stringValue = lines.joined(separator: " ")
         }
     }
@@ -1385,6 +1441,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // This Mac's own loadouts go too, and presets still waiting for a browser.
         AppLoadouts.clear()
         AppPresets.clearPending()
+        SetupKeeper.clear()
         loadoutsPanel.refresh()
         var failures: [String] = []
         for browser in connected {
