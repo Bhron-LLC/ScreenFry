@@ -7,6 +7,11 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+## 1.0.6
+
+- **Fixed: Safari turning ScreenFry off and losing its settings.** Safari runs one copy of ScreenFry, and when it switched to another copy on the Mac (an old copy in the Trash, an installer disk or a test build), it turned ScreenFry off and started it with empty storage. The Mac app now keeps Safari on the installed copy, checking when it opens and every 10 minutes, and says so if Safari had moved to another copy.
+- When ScreenFry in a browser starts over with empty storage, the Mac app offers **Restore Previous Setup** to bring back the setup it had.
+
 ## 1.0.5
 
 - **Presets in the Mac app**: a fresh install offers the four presets as soon as ScreenFry opens, for Safari and Chrome at once (a browser you haven't set up yet gets it once ScreenFry is on there). **Presets…** in the Loadouts section opens them again.

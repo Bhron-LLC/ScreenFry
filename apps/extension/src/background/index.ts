@@ -939,6 +939,20 @@ function syncWithApp(): Promise<void> {
   });
   return appSync;
 }
+/**
+ * An id for this browser's ScreenFry storage, kept apart from the settings so restoring
+ * defaults keeps it. A new one tells the Mac app the storage was wiped (Safari starting the
+ * extension fresh, say), so it can offer the last setup back.
+ */
+const STORAGE_ID_KEY = "screenfry.storageId";
+async function storageId(): Promise<string> {
+  const stored: Record<string, unknown> = await chrome.storage.local.get(STORAGE_ID_KEY).catch(() => ({}));
+  const saved = stored[STORAGE_ID_KEY];
+  if (typeof saved === "string" && saved) return saved;
+  const id = crypto.randomUUID();
+  await chrome.storage.local.set({ [STORAGE_ID_KEY]: id }).catch(() => undefined);
+  return id;
+}
 async function sendToApp(
   outcome: { resetResult?: Outcome; setupResult?: Outcome } = {},
 ): Promise<AppReply | undefined> {
@@ -954,6 +968,7 @@ async function sendToApp(
       codeVersion: CODE_VERSION,
       passwordProtected: Boolean(state.settingsPassword),
       setupCode,
+      storageId: await storageId(),
       ...outcome,
     }),
     5000,

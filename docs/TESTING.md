@@ -8,6 +8,7 @@ xcodegen generate --spec safari/ScreenFry/project.yml
 xcodebuild -project safari/ScreenFry/ScreenFry.xcodeproj -scheme ScreenFry \
   -configuration Debug -derivedDataPath dist/safari CODE_SIGNING_ALLOWED=NO build
 node scripts/verify-safari.mjs dist/safari/Build/Products/Debug/ScreenFry.app
+npm run unregister-builds   # after every local Mac app build: keeps Safari on the installed copy
 ```
 
 Unit tests cover allowances, zero/unlimited budgets, aliases, allowed-window union, weekday and overnight windows, DST, combined next access, playback URL decisions, optional-password authorization, migration and deduplicated multi-tab accounting.
@@ -15,6 +16,13 @@ Unit tests cover allowances, zero/unlimited budgets, aliases, allowed-window uni
 The Chrome integration test uses a throwaway profile and protocol-served local fixtures under the launch sites' origins. It checks real controls, network redirects, in-page/notification routes, media playback reporting, optional-password protection and privileged-message rejection. A small generated WebM fixture exercises actual muted video playback. No everyday browser profile or installed extension settings are changed. Local runs write screenshots under `dist/screenshots` for visual review. CI skips supplemental screenshot capture to avoid compositor timing failures; set `CAPTURE_E2E_SCREENSHOTS=1` to request captures there. Browser startup has a separate readiness wait and bounded timeout.
 
 Do not run a build while the integration test is using `dist/chrome`.
+
+## 1.0.6: Safari kept turning ScreenFry off — December 2, 2026
+
+- Samir's Safari kept unticking ScreenFry and starting it with empty storage. `pluginkit -m -A -vvv -i com.screenfry.ScreenFry.Extension` listed 22 other registered copies of the extension besides /Applications/ScreenFry.app: builds in `dist/` (Release, Debug, App Store review and archive), Debug builds in agents' scratch folders and old copies in the Trash. Safari runs one copy per identifier, and a switch to another copy is treated as a different extension (off, new storage). Unregistering them (`pluginkit -r`, `lsregister -u`, no files deleted) left only the installed copy.
+- The installed Mac app now does the same when it opens and every 10 minutes (`SafariExtensionGuard`), skipping test copies, copies outside /Applications and sandboxed editions, and says so when Safari had been offered another copy. `npm run unregister-builds` does it from the repo, and `dmg:local` runs it.
+- Each browser's ScreenFry sends a storage id with its check-ins; restoring defaults keeps it, empty storage makes a new one. When it changes and the setup differs, the Mac app offers **Restore Previous Setup** with the last setup it saw (`SetupKeeper`), sent through the bridge like Use in All Browsers.
+- Checked: `npm run check`, `npm run test:e2e`, the Mac app compiles (Debug build in a scratch folder, unregistered right after by the new script, which found and removed it). The guard and the restore row weren't seen running in the installed app before release.
 
 ## 1.0.5: presets in the Mac app, earn tally — November 21, 2026
 
