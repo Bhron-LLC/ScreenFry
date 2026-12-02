@@ -59,21 +59,30 @@ enum SettingsTransfer {
         return (result["ok"] as? Bool ?? false, result["error"] as? String, at)
     }
 
+    /// The id of the browser's ScreenFry storage, from its last check-in (1.0.6 on).
+    static func storageId(_ browser: SettingsBrowser) -> String? {
+        let id = SettingsBridge.read(browser.bridge.checkInURL)?["storageId"] as? String
+        return id?.isEmpty == false ? id : nil
+    }
+
     /// The browser's live setup as a share code, from its last check-in.
     static func setupCode(_ browser: SettingsBrowser) -> String? {
         let code = SettingsBridge.read(browser.bridge.checkInURL)?["setupCode"] as? String
         return code?.isEmpty == false ? code : nil
     }
 
-    /// Sends a loadout to the browser's copy of ScreenFry, applied at its next check-in.
-    static func queueSetup(_ browser: SettingsBrowser, code: String, name: String) throws {
+    /// Sends a loadout (a share code) or a preset (its id) to the browser's copy of ScreenFry,
+    /// applied at its next check-in.
+    static func queueSetup(_ browser: SettingsBrowser, code: String? = nil, preset: String? = nil, name: String) throws {
         let bridge = browser.bridge
         try FileManager.default.createDirectory(at: bridge.directory, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: bridge.setupResultURL)
-        let request: [String: Any] = [
-            "id": UUID().uuidString, "code": code, "name": name,
+        var request: [String: Any] = [
+            "id": UUID().uuidString, "name": name,
             "requestedAt": ISO8601DateFormatter().string(from: Date()),
         ]
+        request["code"] = code
+        request["preset"] = preset
         guard SettingsBridge.write(request, to: bridge.setupURL) else { throw CocoaError(.fileWriteUnknown) }
     }
 

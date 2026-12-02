@@ -18,6 +18,34 @@ only beta builds have; they move to a release's section when they go public.
 
 ## Unreleased
 
+## 1.0.6
+
+- **Fixed: Safari turning ScreenFry off and losing its settings.** Safari runs one copy of ScreenFry, and when it switched to another copy on the Mac (an old copy in the Trash, an installer disk or a test build), it turned ScreenFry off and started it with empty storage. The Mac app now keeps Safari on the installed copy, checking when it opens and every 10 minutes, and says so if Safari had moved to another copy.
+- When ScreenFry in a browser starts over with empty storage, the Mac app offers **Restore Previous Setup** to bring back the setup it had.
+
+## 1.0.5
+
+- **Presets in the Mac app**: a fresh install offers the four presets as soon as ScreenFry opens, for Safari and Chrome at once (a browser you haven't set up yet gets it once ScreenFry is on there). **Presets…** in the Loadouts section opens them again.
+- The presets say briefly what they're for, and **✕ I'll choose my own settings** closes them. Closing them the first time says where to find them again, with **Show me where** and **OK, thanks**.
+- Updating ScreenFry never pops up the presets; only a fresh install does.
+- Earn goals that pay out several times a day show how many times you've earned today, like **1/3 earned**, beside the bar on the Earn page and in the popup, and in the timer on the goal website.
+
+## 1.0.4
+
+- **Presets**: four ready-made setups (Most popular, Strict mode, Chill mode and Short-free). They pop up the first time ScreenFry's settings open, and **Presets** on the Websites page opens them again. Your current setup is saved in an empty loadout first.
+- **Timers on websites** share one design: the Earn counter, Fry Time left and the daily limit stack at the bottom right, and **–** shrinks them to a dot that each website remembers. A website with a limit and Fry Time shows both.
+- **Display timer on site** now always shows something: time left today, or time used today on a website without a limit.
+- Settings → **Earn counter on websites** hides the Earn counter.
+- The Mac app has an **Updates** section: Update channel (Stable or Beta), Automatic updates (Off, Check or Install, asking before Install), when it last checked, **Check Now** and **Report a Bug**.
+- After every update, a window says **ScreenFry updated** and lists what's new.
+- Switching between beta and stable shows a progress bar.
+- **What's New** sits beside **About** in the Mac app, and About opens bhron.org/screenfry.
+- The Safari card shows which ScreenFry version Safari is running.
+- Check for Updates brings ScreenFry to the front, so its windows never open hidden behind other apps.
+
+## 1.0.3
+
+- ScreenFry's home on GitHub is now github.com/Bhron-LLC/ScreenFry. Updates, links and the About page use the new address.
 - The Earn counter on a goal website has a **–** button that shrinks it to a small orange dot; click the dot to bring it back. ScreenFry remembers this on every website and tab.
 
 ## 1.0.2
