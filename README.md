@@ -4,7 +4,7 @@
 
 **Less feed. More day.** ScreenFry strips the endless feeds, Shorts and recommendations out of social websites and limits how long you spend on them, while search, links, profiles and messages keep working. It runs in **Safari** and **Chrome** on your Mac, with a small menu bar app that sets both up and keeps them updated.
 
-**[Download ScreenFry for Mac](https://github.com/yasserjaghoori/ScreenFry/releases/latest)** · macOS 13 or later · signed and notarized by Apple · [What's new](CHANGELOG.md)
+**[Download ScreenFry for Mac](https://github.com/Bhron-LLC/ScreenFry/releases/latest)** · macOS 13 or later · signed and notarized by Apple · [What's new](CHANGELOG.md)
 
 <img src="docs/images/websites.png" width="820" alt="ScreenFry's Websites page: YouTube's controls, with a daily limit, feed switches and the Shorts choice" />
 
@@ -21,7 +21,7 @@
 | **Optional password** | Protect your settings from impulsive changes. It never grants extra time. |
 | **Private** | Everything stays on your Mac. No account or analytics, and no record of the websites you visit. The setup library is the one online feature, off until you turn it on. |
 
-Every control starts **off**: a fresh install changes nothing until you choose.
+Every control starts **off**: a fresh install changes nothing until you choose. Or start from a **preset** (Most popular, Strict mode, Chill mode or Short-free): a fresh install offers them in the Mac app (for every browser at once) and when ScreenFry's settings first open, and **Presets** is always on the Websites page and in the Mac app's Loadouts section. Updates never offer them again.
 
 ## Supported websites
 
@@ -73,7 +73,7 @@ Pick a goal website and how many minutes to spend there, then what meeting the g
 - **Unlock websites:** the websites you choose stay blocked each day until the goal is met.
 - **Earn Fry Time:** each time the goal is met, feed blocking pauses on the websites you choose for some minutes: the same every time, or more each time (say 1, then 5, then 10). A goal can pay out once, several times or without limit each day.
 
-Only active time counts: the goal website's tab in front while you're using the Mac. **Strict mode** counts only unbroken time, so leaving the goal website starts the count over. A live clock shows your progress on the website (its **–** button shrinks it to a small dot), in the toolbar popup and on the Earn page, and a notice appears the moment you earn something.
+Only active time counts: the goal website's tab in front while you're using the Mac. **Strict mode** counts only unbroken time, so leaving the goal website starts the count over. A live clock shows your progress on the website (its **–** button shrinks it to a small dot), in the toolbar popup and on the Earn page, with how many times you've earned today for a goal that pays out more than once ("1/3 earned"), and a notice appears the moment you earn something.
 
 ## Share and loadouts
 
@@ -91,14 +91,15 @@ The Mac app keeps five loadouts of its own, each holding every browser's setup a
 ScreenFry's app lives in the menu bar and starts at login.
 
 - **Setup:** it walks you through turning on ScreenFry in Safari and Chrome, and shows whether each is connected.
-- **Updates:** with **Install updates automatically** on (in the window and the menu), new versions install in the background, waiting only while you're using ScreenFry (its window open and in front). Otherwise the menu bar icon turns orange and **Update to …** shows what's new. Both browsers update along with the app and keep their settings.
+- **Updates:** the **Updates** section sets the **Update channel** (Stable or Beta) and **Automatic updates**: **Off**, **Check** (offers each new version with its notes and an install bar) or **Install** (asks first, then installs by itself while you're not using ScreenFry). **Check Now** checks any time. After every update a window says what's new; **What's New** beside **About** shows it again. Both browsers update along with the app and keep their settings.
+- **Presets:** a fresh install offers the four presets first, for every browser at once; **Presets…** in the Loadouts section opens them again.
 - **Restart Chrome:** when Chrome needs a restart to finish an update, a **Restart Chrome** button appears.
 - **⌘Q** closes the window and leaves ScreenFry in the menu bar; **Quit ScreenFry Completely** (or Quit in the menu bar menu) quits it.
-- **Experimental beta features** (a checkbox beside the update options) switches to the beta version, which gets features still being built and their updates, shown as "1.0.2 Beta 1.1". Turning it off goes straight back to the stable version.
+- **Beta** (Update channel) switches to the beta version, with features still being built and their updates, shown as "1.0.2 Beta 1.1", with a progress bar while it switches. Choosing **Stable** goes straight back.
 
 ## Install
 
-1. [Download](https://github.com/yasserjaghoori/ScreenFry/releases/latest) `ScreenFry-<version>.dmg`, open it and drag **ScreenFry** onto **Applications**.
+1. [Download](https://github.com/Bhron-LLC/ScreenFry/releases/latest) `ScreenFry-<version>.dmg`, open it and drag **ScreenFry** onto **Applications**.
 2. Open ScreenFry from Applications.
 3. Follow its two cards:
    - **Safari:** turn ScreenFry on in Safari's settings, then allow it on websites.
