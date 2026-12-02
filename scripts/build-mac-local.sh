@@ -44,6 +44,8 @@ for BUILT in "$APP" "$DEVELOPER_APP"; do
   pluginkit -r "$BUILT/Contents/PlugIns/ScreenFry Extension.appex" 2>/dev/null || true
   "$LSREGISTER" -u "$BUILT" 2>/dev/null || true
 done
+# And any other build or old copy, so Safari stays on the installed app's extension.
+bash scripts/unregister-builds.sh
 echo
 echo "Next: quit ScreenFry, eject any open ScreenFry installer, open the new disk image in dist/,"
 echo "drag ScreenFry (or ScreenFry Developer) onto Applications (Replace), and open it from Applications."
