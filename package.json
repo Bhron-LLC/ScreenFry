@@ -1,6 +1,6 @@
 {
   "name": "screenfry",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,7 +14,8 @@
     "check": "npm run test && npm run build",
     "test:e2e": "npm run build && node tests/e2e/chrome-smoke.mjs",
     "icons": "node scripts/generate-icons.mjs",
-    "dmg:local": "bash scripts/build-mac-local.sh"
+    "dmg:local": "bash scripts/build-mac-local.sh",
+    "unregister-builds": "bash scripts/unregister-builds.sh"
   },
   "dependencies": {
     "react": "19.3.1",

@@ -59,6 +59,12 @@ enum SettingsTransfer {
         return (result["ok"] as? Bool ?? false, result["error"] as? String, at)
     }
 
+    /// The id of the browser's ScreenFry storage, from its last check-in (1.0.6 on).
+    static func storageId(_ browser: SettingsBrowser) -> String? {
+        let id = SettingsBridge.read(browser.bridge.checkInURL)?["storageId"] as? String
+        return id?.isEmpty == false ? id : nil
+    }
+
     /// The browser's live setup as a share code, from its last check-in.
     static func setupCode(_ browser: SettingsBrowser) -> String? {
         let code = SettingsBridge.read(browser.bridge.checkInURL)?["setupCode"] as? String
