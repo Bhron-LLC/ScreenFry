@@ -86,33 +86,74 @@ enum SafariExtensionGuard {
 
 /// Keeps each browser's last setup, so one whose ScreenFry storage was wiped (Safari starting
 /// the extension fresh, or ScreenFry removed and added again) can get it back. Each browser's
-/// ScreenFry reports an id for its storage with every check-in; a new id means new storage.
-/// Restoring defaults inside ScreenFry keeps the id, so it never asks to undo that.
+/// ScreenFry reports an id for its storage with every check-in; restoring defaults inside
+/// ScreenFry keeps it, so it never asks to undo that. Several Chrome profiles share one check-in
+/// file with an id each, so a new id counts as a wipe only when the storage before it never
+/// checks in again for 10 minutes; ids seen before are never new again.
 enum SetupKeeper {
-    private static let keptKey = "keptSetups"
+    private static let storagesKey = "setupStorages"
+    private static let candidatesKey = "setupWipeCandidates"
     private static let wipedKey = "wipedSetups"
+    static var wait: TimeInterval = 600
 
     struct Lost {
         let code: String
         let at: Date
     }
 
-    /// Notes the browser's current setup, and whether its storage changed since the last one.
+    private typealias Table = [String: [String: Any]]
+
+    /// Notes the browser's current storage and setup, and whether a storage seems to have been
+    /// replaced by an empty one.
     static func observe(_ browser: SettingsBrowser) {
-        guard let id = SettingsTransfer.storageId(browser), let code = SettingsTransfer.setupCode(browser) else { return }
+        guard let id = SettingsTransfer.storageId(browser), !id.isEmpty,
+              let code = SettingsTransfer.setupCode(browser) else { return }
         let d = UserDefaults.standard
-        var kept = d.dictionary(forKey: keptKey) as? [String: [String: Any]] ?? [:]
-        if let old = kept[browser.rawValue], let oldId = old["storageId"] as? String, oldId != id,
-           let oldCode = old["code"] as? String, oldCode != code {
-            var wiped = d.dictionary(forKey: wipedKey) as? [String: [String: Any]] ?? [:]
-            wiped[browser.rawValue] = ["code": oldCode, "at": old["at"] as? Date ?? Date()]
+        let key = browser.rawValue
+        let now = Date()
+        var all = d.dictionary(forKey: storagesKey) as? [String: Table] ?? [:]
+        var storages = all[key] ?? [:]
+        var candidates = d.dictionary(forKey: candidatesKey) as? Table ?? [:]
+
+        if storages[id] == nil, let latest = storages.max(by: { seen($0.value) < seen($1.value) }),
+           let latestCode = latest.value["code"] as? String {
+            candidates[key] = ["oldId": latest.key, "code": latestCode, "at": seen(latest.value), "since": now]
+        }
+        if let candidate = candidates[key], let oldId = candidate["oldId"] as? String {
+            if id == oldId {
+                // The earlier storage still checks in: another profile, not a wipe.
+                candidates[key] = nil
+            } else if let since = candidate["since"] as? Date, now.timeIntervalSince(since) >= wait {
+                candidates[key] = nil
+                if let oldCode = candidate["code"] as? String, oldCode != code {
+                    var wiped = d.dictionary(forKey: wipedKey) as? Table ?? [:]
+                    wiped[key] = ["code": oldCode, "at": candidate["at"] as? Date ?? since, "oldId": oldId]
+                    d.set(wiped, forKey: wipedKey)
+                }
+            }
+        }
+        d.set(candidates, forKey: candidatesKey)
+        // The storage thought wiped checked in again after all: nothing to restore.
+        if var wiped = d.dictionary(forKey: wipedKey) as? Table, wiped[key]?["oldId"] as? String == id {
+            wiped[key] = nil
             d.set(wiped, forKey: wipedKey)
         }
-        if kept[browser.rawValue]?["storageId"] as? String != id || kept[browser.rawValue]?["code"] as? String != code {
-            kept[browser.rawValue] = ["storageId": id, "code": code, "at": Date()]
-            d.set(kept, forKey: keptKey)
+
+        let current = storages[id]
+        if current?["code"] as? String != code || now.timeIntervalSince(seen(current ?? [:])) > 30 {
+            storages[id] = ["code": code, "at": now]
+            // Remember the 10 most recently seen storages.
+            if storages.count > 10 {
+                for old in storages.sorted(by: { seen($0.value) > seen($1.value) }).dropFirst(10) {
+                    storages[old.key] = nil
+                }
+            }
+            all[key] = storages
+            d.set(all, forKey: storagesKey)
         }
     }
+
+    private static func seen(_ entry: [String: Any]) -> Date { entry["at"] as? Date ?? .distantPast }
 
     /// The setup the browser had before its storage was wiped, until restored or dismissed.
     static func lost(_ browser: SettingsBrowser) -> Lost? {
@@ -129,7 +170,8 @@ enum SetupKeeper {
 
     /// Reset All Data and Uninstall: nothing to give back.
     static func clear() {
-        UserDefaults.standard.removeObject(forKey: keptKey)
+        UserDefaults.standard.removeObject(forKey: storagesKey)
+        UserDefaults.standard.removeObject(forKey: candidatesKey)
         UserDefaults.standard.removeObject(forKey: wipedKey)
     }
 }
