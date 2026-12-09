@@ -19,8 +19,13 @@ export function About() {
           </div>
         </div>
         <p className="muted">
-          ScreenFry hides distracting feeds and buttons, sets daily website
-          limits, and lets you choose when websites are open.
+          ScreenFry hides feeds, Shorts, Reels and distracting buttons on
+          YouTube, Instagram, X, Reddit, TikTok, Facebook, LinkedIn, Substack
+          and Quora, while search, links, profiles and messages keep working.
+          Give each website a daily limit, choose when websites are open
+          (Windows, with Fry Time for a little guilt-free scrolling), earn time
+          on a website that's good for you (Earn), and keep or share setups
+          (Share).
         </p>
       </section>
       <section className="card settings-block">

@@ -4,7 +4,7 @@
 
 **Less feed. More day.** ScreenFry strips the endless feeds, Shorts and recommendations out of social websites and limits how long you spend on them, while search, links, profiles and messages keep working. It runs in **Safari** and **Chrome** on your Mac, with a small menu bar app that sets both up and keeps them updated.
 
-**[Download ScreenFry for Mac](https://github.com/Bhron-LLC/ScreenFry/releases/latest)** · macOS 13 or later · signed and notarized by Apple · [What's new](CHANGELOG.md)
+**[Download ScreenFry for Mac](https://github.com/Bhron-LLC/ScreenFry/releases/latest)** · free · Macs with Apple silicon, macOS 13 or later · signed and notarized by Apple · [What's new](CHANGELOG.md)
 
 <img src="docs/images/websites.png" width="820" alt="ScreenFry's Websites page: YouTube's controls, with a daily limit, feed switches and the Shorts choice" />
 
@@ -134,7 +134,13 @@ ScreenFry hides each website's feeds separately (for example X's For You and Fol
 Yes. Each website can have a daily limit, and when it's used up the website shows a "Time is up!" screen until it resets. You can also earn extra time.
 
 **Is ScreenFry free, and which browsers does it work in?**
-It's a free download for Mac (macOS 13 or later) and works in Safari and Chrome.
+Yes, with no trial, ads, account or paid version. It works in Safari and Chrome, on Macs with Apple silicon (M1 or later) running macOS 13 Ventura or later.
+
+**Does it work offline, and is my data private?**
+Yes to both. Everything runs on your Mac, with no account, server or analytics; it only needs the internet to download ScreenFry and its updates. Time is only measured on websites you've set a rule for, and it stays in your browser.
+
+**How is it different from Freedom, Cold Turkey, Unhook or News Feed Eradicator?**
+Website blockers like Freedom, Cold Turkey and SelfControl block whole websites; feed hiders like Unhook and News Feed Eradicator hide feeds. ScreenFry does both, website by website, in Safari and Chrome, and adds daily limits, schedules (windows) and time you earn on a website that's good for you.
 
 More Mac tools from Bhron: [bhron.org/productivity](https://bhron.org/productivity/) · [all Bhron projects on GitHub](https://github.com/Bhron-LLC).
 
