@@ -22,8 +22,10 @@ enum LoginItem {
     private static let offeredKey = "loginItemTurnedOnByDefault"
     /// The first time ScreenFry runs from Applications it starts at login, so updates and the
     /// menu bar icon are there without opening it. The menu and the window can turn it off.
+    /// Never in the App Store edition, which starts at login only once you turn it on.
     static func turnOnByDefaultOnce() {
-        guard !UserDefaults.standard.bool(forKey: offeredKey),
+        guard Flavor.current != .appStore,
+              !UserDefaults.standard.bool(forKey: offeredKey),
               Bundle.main.bundlePath.hasPrefix("/Applications/")
         else { return }
         UserDefaults.standard.set(true, forKey: offeredKey)

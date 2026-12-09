@@ -8,6 +8,7 @@ Add changes under "Unreleased"; a release turns that heading into its version
 ## Unreleased
 
 - Prepare the sandboxed Mac App Store edition, with the Safari extension and Chrome Web Store connection.
+- The Mac App Store edition no longer starts at login on its own. Turn on **Start at login** if you want it there when you log in.
 
 ## 1.0.5
 
