@@ -377,9 +377,9 @@
 			projectRoot = "";
 			targets = (
 				FDB35ADC9E337A2FC9E96FD3 /* ScreenFry */,
-				1E09D4D919DABA0C1BAE55DE /* ScreenFry Extension */,
 				B3B3D6DB63FF681D295CCEBD /* ScreenFry App Store */,
 				C0E3DD208A570DCA20702D68 /* ScreenFry App Store Extension */,
+				1E09D4D919DABA0C1BAE55DE /* ScreenFry Extension */,
 			);
 		};
 /* End PBXProject section */
@@ -569,7 +569,7 @@
 				CODE_SIGN_ENTITLEMENTS = "ScreenFry Extension/ScreenFry Extension AppStore.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 51;
+				CURRENT_PROJECT_VERSION = 52;
 				DEVELOPMENT_TEAM = 9Y9WU7573A;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = "ScreenFry Extension/Info AppStore.plist";
@@ -593,7 +593,7 @@
 				CODE_SIGN_ENTITLEMENTS = "ScreenFry/ScreenFry AppStore.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 51;
+				CURRENT_PROJECT_VERSION = 52;
 				DEVELOPMENT_TEAM = 9Y9WU7573A;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = "ScreenFry/Info AppStore.plist";
@@ -680,7 +680,7 @@
 				CODE_SIGN_ENTITLEMENTS = "ScreenFry/ScreenFry AppStore.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 51;
+				CURRENT_PROJECT_VERSION = 52;
 				DEVELOPMENT_TEAM = 9Y9WU7573A;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = "ScreenFry/Info AppStore.plist";
@@ -723,7 +723,7 @@
 				CODE_SIGN_ENTITLEMENTS = "ScreenFry Extension/ScreenFry Extension AppStore.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 51;
+				CURRENT_PROJECT_VERSION = 52;
 				DEVELOPMENT_TEAM = 9Y9WU7573A;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = "ScreenFry Extension/Info AppStore.plist";

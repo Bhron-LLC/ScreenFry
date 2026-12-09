@@ -63,6 +63,6 @@ npm run appstore -- upload
 
 The script builds the Safari resources, regenerates the Xcode project, archives and verifies it, then exports or uploads. It returns failure when either Xcode step fails; logs are under `dist/appstore`. It never treats a failed upload as success. Do not run builds while the Chrome integration test is using `dist/chrome`.
 
-For an existing verified archive, write a copy of ExportOptions.plist with `destination` = `upload` and use `xcodebuild -exportArchive`; this avoids rebuilding the exact same archive. Increase the App Store targets’ build numbers before another binary upload. Build 51 is already used.
+For an existing verified archive, write a copy of ExportOptions.plist with `destination` = `upload` and use `xcodebuild -exportArchive`; this avoids rebuilding the exact same archive. Increase the App Store targets’ build numbers before another binary upload. Builds 51 (rejected under guideline 2.4.5(iii): it turned on Start at Login by itself) and 52 are used.
 
 `npm run store:images` makes store images from a disposable sample setup. It marks onboarding, password and preset offers seen, and refuses screenshots covered by modal dialogs. Inspect every image before uploading. No everyday profile is used.

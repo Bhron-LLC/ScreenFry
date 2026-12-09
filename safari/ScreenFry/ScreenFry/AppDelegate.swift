@@ -158,7 +158,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         buildWindow()
         // The menu bar icon keeps ScreenFry running (and checking for updates) after its
-        // window closes; it starts at login unless that's turned off.
+        // window closes; the download starts at login unless that's turned off, the App Store
+        // edition only once you turn on Start at Login.
         menuBar = MenuBarItem(
             onOpen: { [weak self] in self?.showMainWindow() },
             onCheckForUpdates: { [weak self] in self?.checkForUpdates(nil) },
@@ -167,7 +168,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onToggleLogin: { [weak self] in self?.toggleLogin(nil) },
             betaState: { Self.updatesConfigured ? BetaChannel.enabled : nil },
             onToggleBeta: { [weak self] in self?.toggleBeta(nil) })
-        LoginItem.turnOnByDefaultOnce()
+        // Mac App Store apps may start at login only after you turn it on (App Review 2.4.5).
+        if Flavor.current != .appStore { LoginItem.turnOnByDefaultOnce() }
         #if canImport(Sparkle) && !APPSTORE
         if Self.updatesConfigured {
             // Just updated (in the background or from Sparkle's window): look again straight
