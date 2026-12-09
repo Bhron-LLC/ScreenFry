@@ -6,6 +6,12 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
+  configs:
+    # Releases run on Apple silicon and Intel Macs. xcodebuild still builds only this Mac's
+    # architecture unless it's given `-destination 'generic/platform=macOS'` (Any Mac), so
+    # every Release build passes that, and scripts/verify-safari.mjs fails one missing x86_64.
+    Release:
+      ARCHS: "arm64 x86_64"
 packages:
   # In-app updates from GitHub Releases (docs/DISTRIBUTION.md).
   Sparkle:

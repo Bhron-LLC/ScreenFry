@@ -7,6 +7,7 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+- **ScreenFry runs on Intel Macs** (macOS 13 or later) as well as Macs with Apple silicon.
 - **About** in ScreenFry's settings and in the Mac app now says everything ScreenFry does: Shorts and Reels, limits, windows, Earn and Share.
 
 ## 1.0.6
