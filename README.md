@@ -122,6 +122,22 @@ ScreenFry has no account, server or analytics. Settings and usage stay in each b
 
 More in [Enforcement limits](docs/THREAT_MODEL.md).
 
+## FAQ
+
+**How do I block YouTube Shorts on a Mac?**
+Install ScreenFry, turn it on in Safari or Chrome, and set YouTube's Shorts to Blocked (none play, even from a link) or From links only (one plays from a link, with no scrolling on). The rest of YouTube keeps working.
+
+**How do I hide the Instagram, X, Reddit or TikTok feed but keep search and messages?**
+ScreenFry hides each website's feeds separately (for example X's For You and Following) while search, links, profiles and messages keep working. See [Supported websites](#supported-websites).
+
+**Can I set a daily time limit for social media websites on my Mac?**
+Yes. Each website can have a daily limit, and when it's used up the website shows a "Time is up!" screen until it resets. You can also earn extra time.
+
+**Is ScreenFry free, and which browsers does it work in?**
+It's a free download for Mac (macOS 13 or later) and works in Safari and Chrome.
+
+More Mac tools from Bhron: [bhron.org/productivity](https://bhron.org/productivity/) · [all Bhron projects on GitHub](https://github.com/Bhron-LLC).
+
 ## Development
 
 You'll need [Node.js](https://nodejs.org) (the version in `.nvmrc`). Building the Mac app also needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
