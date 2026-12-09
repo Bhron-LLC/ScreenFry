@@ -12,14 +12,14 @@ that changes what ScreenFry does or what it runs on.
 | Price | Free. No trial, ads, account or paid tier. |
 | Code | Public on GitHub, **source available, all rights reserved**: there is no open-source license, so don't call it open source (or tick "Open source") until one is chosen. |
 | Runs on | Macs with Apple silicon (M1 or later), macOS 13 Ventura or later. Release builds are arm64 only, so Intel Macs can't run them. |
-| Browsers | Safari and Chrome, each with its own settings and time. |
+| Browsers | Safari and Chrome, each with its own settings and time. Chrome also installs straight from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe) (no Mac app or Developer mode needed there; the store copy updates on Chrome's schedule). |
 | Works offline | Yes. Everything runs on the Mac; the internet is only needed to download it and its updates. |
 | Privacy | No account, server or analytics. Time is measured only on websites with a rule, and stays in the browser. Share codes hold settings only. |
 | Signed | Developer ID, notarized by Apple. Updates through Sparkle (stable and beta channels). |
 | Languages | English. |
 | Websites | YouTube, Instagram, X, Reddit, TikTok, Facebook, LinkedIn, Substack, Quora. |
 | Made by | Bhron (Samir A Nader) with Yasser Jaghoori. |
-| Links | https://bhron.org/screenfry/ · https://github.com/Bhron-LLC/ScreenFry · https://x.com/screenfryapp |
+| Links | https://bhron.org/screenfry/ · https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe · https://github.com/Bhron-LLC/ScreenFry · https://x.com/screenfryapp |
 
 ## Name and one line
 
@@ -59,7 +59,7 @@ Yes. There's no account, server or analytics. ScreenFry only measures time on we
 There's no need: ScreenFry is free, with no ads, account or paid version, and its code is public on GitHub.
 
 **Which Macs does it run on?**
-Macs with Apple silicon (M1 or later) on macOS 13 Ventura or later, in Safari and Chrome.
+Macs with Apple silicon (M1 or later) on macOS 13 Ventura or later, in Safari and Chrome. Chrome can also get it from the Chrome Web Store.
 
 **Does it block search, links or messages?**
 No. Feeds, Shorts and recommendations go; search, direct links, profiles and messages keep working. With "From links only" (research mode), a Short or Reel someone sends you plays, and nothing after it.
