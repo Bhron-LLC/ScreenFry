@@ -10,6 +10,17 @@ Add changes under "Unreleased"; a release turns that heading into its version
 - Prepare the sandboxed Mac App Store edition, with the Safari extension and Chrome Web Store connection.
 - The Mac App Store edition no longer starts at login on its own. Turn on **Start at login** if you want it there when you log in.
 
+## 1.0.7
+
+- **Fixed: Instagram research mode let you scroll on past a linked reel.** A reel opened from a link, such as one shared in a chat, now stays on that reel: scrolling and the next-reel arrows no longer move on, and the Reels feed itself stays blocked.
+- **ScreenFry runs on Intel Macs** (macOS 13 or later) as well as Macs with Apple silicon.
+- **About** in ScreenFry's settings and in the Mac app now says everything ScreenFry does: Shorts and Reels, limits, windows, Earn and Share.
+
+## 1.0.6
+
+- **Fixed: Safari turning ScreenFry off and losing its settings.** Safari runs one copy of ScreenFry, and when it switched to another copy on the Mac (an old copy in the Trash, an installer disk or a test build), it turned ScreenFry off and started it with empty storage. The Mac app now keeps Safari on the installed copy, checking when it opens and every 10 minutes, and says so if Safari had moved to another copy.
+- When ScreenFry in a browser starts over with empty storage, the Mac app offers **Restore Previous Setup** to bring back the setup it had.
+
 ## 1.0.5
 
 - **Presets in the Mac app**: a fresh install offers the four presets as soon as ScreenFry opens, for Safari and Chrome at once (a browser you haven't set up yet gets it once ScreenFry is on there). **Presets…** in the Loadouts section opens them again.

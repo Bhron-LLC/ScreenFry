@@ -23,8 +23,9 @@ echo "Signing as \"$CERT_NAME\" (team $TEAM)"
 
 npm run build:safari
 xcodegen generate --spec safari/ScreenFry/project.yml
+# Any Mac: a universal app (Apple silicon and Intel), like the releases.
 xcodebuild -project safari/ScreenFry/ScreenFry.xcodeproj -scheme ScreenFry \
-  -configuration Release -derivedDataPath dist/safari \
+  -configuration Release -destination 'generic/platform=macOS' -derivedDataPath dist/safari \
   -allowProvisioningUpdates CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" \
   build | grep -E "error:|warning: .*sign|\*\* BUILD" || true
 
@@ -38,6 +39,8 @@ npm run dmg -- "$APP"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 pluginkit -r "$APP/Contents/PlugIns/ScreenFry Extension.appex" 2>/dev/null || true
 "$LSREGISTER" -u "$APP" 2>/dev/null || true
+# And any other build or old copy, so Safari stays on the installed app's extension.
+bash scripts/unregister-builds.sh
 echo
 echo "Next: quit ScreenFry, eject any open ScreenFry installer, open the new disk image in dist/,"
 echo "drag ScreenFry onto Applications (Replace), and open it from Applications."
