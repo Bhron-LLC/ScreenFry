@@ -7,6 +7,8 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+- **About** in ScreenFry's settings and in the Mac app now says everything ScreenFry does: Shorts and Reels, limits, windows, Earn and Share.
+
 ## 1.0.6
 
 - **Fixed: Safari turning ScreenFry off and losing its settings.** Safari runs one copy of ScreenFry, and when it switched to another copy on the Mac (an old copy in the Trash, an installer disk or a test build), it turned ScreenFry off and started it with empty storage. The Mac app now keeps Safari on the installed copy, checking when it opens and every 10 minutes, and says so if Safari had moved to another copy.
