@@ -4,7 +4,9 @@
 
 **Less feed. More day.** ScreenFry strips the endless feeds, Shorts and recommendations out of social websites and limits how long you spend on them, while search, links, profiles and messages keep working. It runs in **Safari** and **Chrome** on your Mac, with a small menu bar app that sets both up and keeps them updated.
 
-**[Download ScreenFry for Mac](https://github.com/Bhron-LLC/ScreenFry/releases/latest)** · macOS 13 or later · signed and notarized by Apple · [What's new](CHANGELOG.md)
+**[Download ScreenFry for Mac](https://github.com/Bhron-LLC/ScreenFry/releases/latest)** · free · Macs with Apple silicon and Intel, macOS 13 or later · signed and notarized by Apple · [What's new](CHANGELOG.md)
+
+Chrome only? Get it from the **[Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe)**.
 
 <img src="docs/images/websites.png" width="820" alt="ScreenFry's Websites page: YouTube's controls, with a daily limit, feed switches and the Shorts choice" />
 
@@ -123,6 +125,28 @@ ScreenFry has no account or analytics. Settings and usage stay in each browser o
 - Safari and Chrome don't share settings, time or passwords (share codes can copy a setup across).
 
 More in [Enforcement limits](docs/THREAT_MODEL.md).
+
+## FAQ
+
+**How do I block YouTube Shorts on a Mac?**
+Install ScreenFry, turn it on in Safari or Chrome, and set YouTube's Shorts to Blocked (none play, even from a link) or From links only (one plays from a link, with no scrolling on). The rest of YouTube keeps working.
+
+**How do I hide the Instagram, X, Reddit or TikTok feed but keep search and messages?**
+ScreenFry hides each website's feeds separately (for example X's For You and Following) while search, links, profiles and messages keep working. See [Supported websites](#supported-websites).
+
+**Can I set a daily time limit for social media websites on my Mac?**
+Yes. Each website can have a daily limit, and when it's used up the website shows a "Time is up!" screen until it resets. You can also earn extra time.
+
+**Is ScreenFry free, and which browsers does it work in?**
+Yes, with no trial, ads, account or paid version. It works in Safari and Chrome, on Macs with Apple silicon and Intel running macOS 13 Ventura or later. Chrome can also get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe).
+
+**Does it work offline, and is my data private?**
+Yes to both. Everything runs on your Mac, with no account, server or analytics; it only needs the internet to download ScreenFry and its updates. Time is only measured on websites you've set a rule for, and it stays in your browser.
+
+**How is it different from Freedom, Cold Turkey, Unhook or News Feed Eradicator?**
+Website blockers like Freedom, Cold Turkey and SelfControl block whole websites; feed hiders like Unhook and News Feed Eradicator hide feeds. ScreenFry does both, website by website, in Safari and Chrome, and adds daily limits, schedules (windows) and time you earn on a website that's good for you.
+
+More Mac tools from Bhron: [bhron.org/productivity](https://bhron.org/productivity/) · [all Bhron projects on GitHub](https://github.com/Bhron-LLC).
 
 ## Development
 

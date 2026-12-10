@@ -94,24 +94,28 @@ jobs:
       - name: Build an ad-hoc signed Release app (what a test download contains)
         run: >-
           xcodebuild -project safari/ScreenFry/ScreenFry.xcodeproj
-          -scheme ScreenFry -configuration Release -derivedDataPath dist/safari
-          CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+          -scheme ScreenFry -configuration Release -destination 'generic/platform=macOS'
+          -derivedDataPath dist/safari CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
           ENABLE_HARDENED_RUNTIME=NO build
       - run: node scripts/verify-safari.mjs dist/safari/Build/Products/Release/ScreenFry.app
       - run: node scripts/verify-macos-signing.mjs dist/safari/Build/Products/Release/ScreenFry.app
-      - name: Launch the app and make sure it keeps running
+      - name: Launch the app and make sure it keeps running (Apple silicon, then Intel)
         run: |
           APP=dist/safari/Build/Products/Release/ScreenFry.app
-          "$APP/Contents/MacOS/ScreenFry" > launch.log 2>&1 &
-          PID=$!
-          sleep 8
-          if ! kill -0 "$PID" 2>/dev/null; then
-            echo "ScreenFry exited during launch:"; cat launch.log
-            ls -t ~/Library/Logs/DiagnosticReports/ScreenFry* 2>/dev/null | head -1 | xargs -I{} head -60 {}
-            exit 1
-          fi
-          kill "$PID"
-          cat launch.log
+          # The Intel copy runs under Rosetta, as close to an Intel Mac as the runner gets.
+          for ARCH in arm64 x86_64; do
+            arch -"$ARCH" "$APP/Contents/MacOS/ScreenFry" > "launch-$ARCH.log" 2>&1 &
+            PID=$!
+            sleep 8
+            if ! kill -0 "$PID" 2>/dev/null; then
+              echo "ScreenFry ($ARCH) exited during launch:"; cat "launch-$ARCH.log"
+              ls -t ~/Library/Logs/DiagnosticReports/ScreenFry* 2>/dev/null | head -1 | xargs -I{} head -60 {}
+              exit 1
+            fi
+            kill "$PID"
+            wait "$PID" 2>/dev/null || true
+            echo "== $ARCH"; cat "launch-$ARCH.log"
+          done
       - run: npm run dmg -- dist/safari/Build/Products/Release/ScreenFry.app
       - name: Check the disk image layout
         run: |

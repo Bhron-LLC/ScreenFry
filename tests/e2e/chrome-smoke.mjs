@@ -678,6 +678,40 @@ try {
     !(await blockedHere(linkedShort)),
   );
   await cdp("Target.closeTarget", { targetId: linkedShort.id });
+  // Instagram moves on to the next reel inside a swipe container without changing the address.
+  feeds.sites.instagram.reelsFromLinks = true;
+  await send({ type: "SET_FEEDS", feedSettings: feeds });
+  const reelsFeed = await open("https://instagram.com/reels/");
+  await waitFor(
+    async () => (await urlOf(reelsFeed.id)).includes("blocked.html") || (await blockedHere(reelsFeed)),
+    "research mode: the Reels feed",
+  );
+  check("research mode still blocks Instagram's Reels feed", true);
+  await cdp("Target.closeTarget", { targetId: reelsFeed.id });
+  const linkedReel = await open("https://instagram.com/reels/linked/");
+  await evaluate(
+    linkedReel.session,
+    `(()=>{const box=document.createElement('div');box.id='swiper';
+      box.style.cssText='height:400px;overflow-y:auto';
+      setTimeout(()=>{box.style.scrollSnapType='y mandatory'},1200);
+      for(let i=0;i<3;i++){const reel=document.createElement('div');
+        reel.style.cssText='height:400px;scroll-snap-align:start';
+        reel.append(document.createElement('video'));box.append(reel)}
+      document.body.append(box)})()`,
+  );
+  await sleep(2800);
+  await evaluate(linkedReel.session, `document.querySelector('#swiper').scrollTop=400`);
+  await waitFor(
+    () => evaluate(linkedReel.session, `document.querySelector('#swiper').scrollTop===0`),
+    "research mode: held on the linked reel",
+  );
+  check(
+    "research mode keeps a linked reel from scrolling on to the next one",
+    !(await blockedHere(linkedReel)),
+  );
+  await cdp("Target.closeTarget", { targetId: linkedReel.id });
+  feeds.sites.instagram.reelsFromLinks = false;
+  await send({ type: "SET_FEEDS", feedSettings: feeds });
   feeds.sites.youtube.shortsFromLinks = false;
   await send({ type: "SET_FEEDS", feedSettings: feeds });
   feeds = (await getState()).feedSettings;

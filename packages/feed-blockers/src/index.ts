@@ -244,7 +244,7 @@ export const siteDefinitions: SiteDefinition[] = [
     research: {
       setting: "reelsFromLinks",
       requires: "reels",
-      videoId: idFrom(/^\/reels?\/([^/?#]+)/),
+      videoId: idFrom(/^\/reels?\/(?!audio\/)([^/?#]+)/),
       scrollSelectors: ["main", "video"],
       keepScrolling: ['[role="dialog"]'],
     },
@@ -285,7 +285,12 @@ export const siteDefinitions: SiteDefinition[] = [
         undefined,
         true,
       ),
-      reelsFromLinks: researchElement("Reels", "reels", []),
+      // The arrows beside a linked reel move on to the next one without changing the address.
+      reelsFromLinks: researchElement("Reels", "reels", [
+        '[aria-label="Reels navigation controls"]',
+        '[aria-label="Navigate to next Reel"]',
+        '[aria-label="Navigate to previous Reel"]',
+      ]),
       homeButton: element("Hide Home button", "Navigation", [
         'nav a[href="/"]',
         'a:has(svg[aria-label="Home"])',
@@ -858,8 +863,12 @@ export function shortFormBlock(
     return;
   }
   const short = activeShortForm(settings, url.hostname);
-  return short && shortFormPath(short).test(url.pathname)
-    ? short.label
+  if (short) return shortFormPath(short).test(url.pathname) ? short.label : undefined;
+  // Research mode opens a linked video, never the feed itself (Instagram's /reels/).
+  const research = researchMode(settings, url.hostname);
+  const loosened = research?.requires ? siteFor(url.hostname)?.shortForm : undefined;
+  return loosened && shortFormPath(loosened).test(url.pathname) && !research!.videoId(url)
+    ? loosened.label
     : undefined;
 }
 /** Every short-form label, for pages that must recognise one. */
