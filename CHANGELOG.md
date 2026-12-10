@@ -7,6 +7,8 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+- **Fixed: Instagram research mode let you scroll on past a linked reel.** A reel opened from a link, such as one shared in a chat, now stays on that reel: scrolling and the next-reel arrows no longer move on, and the Reels feed itself stays blocked.
+
 ## 1.0.6
 
 - **Fixed: Safari turning ScreenFry off and losing its settings.** Safari runs one copy of ScreenFry, and when it switched to another copy on the Mac (an old copy in the Trash, an installer disk or a test build), it turned ScreenFry off and started it with empty storage. The Mac app now keeps Safari on the installed copy, checking when it opens and every 10 minutes, and says so if Safari had moved to another copy.
