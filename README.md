@@ -4,7 +4,7 @@
 
 **Less feed. More day.** ScreenFry strips the endless feeds, Shorts and recommendations out of social websites and limits how long you spend on them, while search, links, profiles and messages keep working. It runs in **Safari** and **Chrome** on your Mac, with a small menu bar app that sets both up and keeps them updated.
 
-**[Download ScreenFry for Mac](https://github.com/Bhron-LLC/ScreenFry/releases/latest)** · free · Macs with Apple silicon, macOS 13 or later · signed and notarized by Apple · [What's new](CHANGELOG.md)
+**[Download ScreenFry for Mac](https://github.com/Bhron-LLC/ScreenFry/releases/latest)** · free · Macs with Apple silicon and Intel, macOS 13 or later · signed and notarized by Apple · [What's new](CHANGELOG.md)
 
 Chrome only? Get it from the **[Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe)**.
 
@@ -136,7 +136,7 @@ ScreenFry hides each website's feeds separately (for example X's For You and Fol
 Yes. Each website can have a daily limit, and when it's used up the website shows a "Time is up!" screen until it resets. You can also earn extra time.
 
 **Is ScreenFry free, and which browsers does it work in?**
-Yes, with no trial, ads, account or paid version. It works in Safari and Chrome, on Macs with Apple silicon (M1 or later) running macOS 13 Ventura or later. Chrome can also get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe).
+Yes, with no trial, ads, account or paid version. It works in Safari and Chrome, on Macs with Apple silicon and Intel running macOS 13 Ventura or later. Chrome can also get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe).
 
 **Does it work offline, and is my data private?**
 Yes to both. Everything runs on your Mac, with no account, server or analytics; it only needs the internet to download ScreenFry and its updates. Time is only measured on websites you've set a rule for, and it stays in your browser.
