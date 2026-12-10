@@ -555,12 +555,16 @@ function holdVideoScroll() {
   if (!guardedResearch) return;
   for (const video of document.querySelectorAll("video")) {
     if (seenVideos.has(video)) continue;
-    seenVideos.add(video);
+    // A video can arrive before its container's styles, so look again until one is found.
     for (let box = video.parentElement; box && box !== document.body; box = box.parentElement) {
-      if (heldScroll.has(box)) break;
+      if (heldScroll.has(box)) {
+        seenVideos.add(video);
+        break;
+      }
       const style = getComputedStyle(box);
       if (/^(auto|scroll)$/.test(style.overflowY) && /\b(y|block|both)\b/.test(style.scrollSnapType)) {
         heldScroll.set(box, box.scrollTop);
+        seenVideos.add(video);
         break;
       }
     }

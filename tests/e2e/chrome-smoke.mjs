@@ -565,13 +565,14 @@ try {
   await evaluate(
     linkedReel.session,
     `(()=>{const box=document.createElement('div');box.id='swiper';
-      box.style.cssText='height:400px;overflow-y:auto;scroll-snap-type:y mandatory';
+      box.style.cssText='height:400px;overflow-y:auto';
+      setTimeout(()=>{box.style.scrollSnapType='y mandatory'},1200);
       for(let i=0;i<3;i++){const reel=document.createElement('div');
         reel.style.cssText='height:400px;scroll-snap-align:start';
         reel.append(document.createElement('video'));box.append(reel)}
       document.body.append(box)})()`,
   );
-  await sleep(1500);
+  await sleep(2800);
   await evaluate(linkedReel.session, `document.querySelector('#swiper').scrollTop=400`);
   await waitFor(
     () => evaluate(linkedReel.session, `document.querySelector('#swiper').scrollTop===0`),
