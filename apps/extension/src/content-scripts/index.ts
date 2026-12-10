@@ -544,13 +544,54 @@ function guardScroll(event: Event) {
     event.stopImmediatePropagation();
   }
 }
+/**
+ * Research mode: swipe containers (vertical scroll-snap) around a video, and where they stood
+ * when the linked video was open. Instagram moves on to the next reel inside one without
+ * changing the address, so the address alone can't tell the linked reel from the next.
+ */
+let heldScroll = new WeakMap<Element, number>();
+let seenVideos = new WeakSet<Element>();
+function holdVideoScroll() {
+  if (!guardedResearch) return;
+  for (const video of document.querySelectorAll("video")) {
+    if (seenVideos.has(video)) continue;
+    // A video can arrive before its container's styles, so look again until one is found.
+    for (let box = video.parentElement; box && box !== document.body; box = box.parentElement) {
+      if (heldScroll.has(box)) {
+        seenVideos.add(video);
+        break;
+      }
+      const style = getComputedStyle(box);
+      if (/^(auto|scroll)$/.test(style.overflowY) && /\b(y|block|both)\b/.test(style.scrollSnapType)) {
+        heldScroll.set(box, box.scrollTop);
+        seenVideos.add(video);
+        break;
+      }
+    }
+  }
+}
+function holdScroll(event: Event) {
+  const box = event.target;
+  if (!guardedResearch || !(box instanceof Element)) return;
+  const at = heldScroll.get(box);
+  // Small moves are the container settling on the same video; a third of a screen is the next.
+  if (at !== undefined && Math.abs(box.scrollTop - at) > box.clientHeight / 3)
+    box.scrollTo({ top: at, behavior: "instant" });
+}
 let scrollGuardsInstalled = false;
 function syncScrollGuards() {
   const mode = research();
   guardedResearch = mode && linked && !beyondLinkedVideo() ? mode : undefined;
   const enabled = Boolean(guardedResearch);
+  holdVideoScroll();
   if (enabled === scrollGuardsInstalled) return;
   scrollGuardsInstalled = enabled;
+  if (enabled) window.addEventListener("scroll", holdScroll, true);
+  else {
+    window.removeEventListener("scroll", holdScroll, true);
+    heldScroll = new WeakMap();
+    seenVideos = new WeakSet();
+  }
   for (const event of ["wheel", "touchmove", "keydown"]) {
     // These need preventDefault, but only while a linked video is open in research mode.
     if (enabled)
