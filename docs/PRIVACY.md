@@ -3,7 +3,7 @@
 - No account or analytics. Out of the box, nothing goes online except the Mac app's update check (below). The optional **setup library** (below) is the only feature that contacts a server, and only after you turn it on.
 - Local storage contains website controls, windows, earn goals, loadouts, daily usage, preferences and (if enabled) a salted settings-password verifier. The plaintext password is not saved.
 - The current extension page holds the entered settings password in memory until it closes, reloads or is locked. Protected messages stay inside the extension.
-- Content scripts read the page URL, selector attributes, selected X home tab, and audio/video playback state. They do not read page text, messages or form values.
+- Content scripts read the page URL, selector attributes, selected X home tab, and audio/video playback state. They do not read page text, messages or form values, with one narrow exception: with **Hide sponsored posts and ads** on, on Facebook, which marks ads only with a small text label, ScreenFry reads that label on each post ("Ad" or a timestamp) to hide the ads. Nothing else in the post is read, and the label is never stored or sent.
 - Playback reports contain a boolean; the browser supplies tab/frame identifiers. Session data is kept in browser session storage where supported, with memory fallback.
 - ScreenFry only measures time on websites that have a rule (the nine supported websites and any website you add to a window or goal). It keeps the daily total per website for up to 120 days. It records nothing about other browsing.
 - Chrome and Safari store independent data. Removing or resetting extension storage removes it. There is no cloud password recovery.

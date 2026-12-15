@@ -45,7 +45,7 @@ Fill these into the [developer dashboard](https://chrome.google.com/webstore/dev
 | `alarms` | Resets limits at midnight and starts and ends windows on time. |
 | `declarativeNetRequestWithHostAccess` | Blocks a website's pages, or its Shorts and Reels pages, when its limit or window says so. |
 | `nativeMessaging` | Talks to the optional ScreenFry Mac app on the same computer (connection status, saving setups to its loadouts, reset requests). Nothing leaves the computer. |
-| Host access (`<all_urls>`) | Hides feeds on the supported websites, and applies limits, windows and goals to other websites you add by name. Page text, messages and form fields are never read. |
+| Host access (`<all_urls>`) | Hides feeds on the supported websites, and applies limits, windows and goals to other websites you add by name. Page text, messages and form fields are never read, except the small "Ad" label on Facebook posts, checked to hide sponsored posts and never stored or sent. |
 | Remote code | None. All code ships in the package. Setups from the optional library are settings data (a share code), checked like a pasted code, never code. |
 
 **Data usage:** ScreenFry collects nothing automatically. The only data that leaves the browser is what someone chooses to send through the optional setup library (off until turned on in Share → Library):

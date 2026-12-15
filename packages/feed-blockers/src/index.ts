@@ -29,7 +29,24 @@ export interface FeedPart {
   selectors: string[];
   when?: (url: URL) => boolean;
   coveredBy?: string[];
+  /**
+   * For websites that mark an ad only with a small text label (Facebook's "Ad"): the content
+   * script reads just that label in each post (Samir's choice) and marks the post with
+   * SPONSORED_MARK, which this part's CSS hides. Nothing else on the page is read, and the
+   * label is never stored or sent.
+   */
+  labelled?: LabelRule;
 }
+export interface LabelRule {
+  /** Each post. */
+  posts: string;
+  /** The label inside a post; its text, aria-label or aria-labelledby target is compared. */
+  labels: string;
+  /** Exact label texts that mean an ad. */
+  texts: string[];
+}
+/** Set on a post whose label says it's an ad (see FeedPart.labelled). */
+export const SPONSORED_MARK = "data-screenfry-ad";
 /** Blocks a short-form video format (Shorts, Reels…) entirely when its setting is on. */
 export interface ShortFormDefinition {
   /** Key in `elements` whose switch turns the block on, e.g. "shorts". */
@@ -808,15 +825,18 @@ export const siteDefinitions: SiteDefinition[] = [
     // Checked against signed-in Facebook (Nov 2026): class names are generated, so these use
     // roles, labels, headings and link addresses.
     elements: {
-      // Sponsored posts carry a link to their ad details (or one labelled Sponsored).
+      // Facebook draws a post's "Ad" label as a picture, in the same kind of link as an
+      // ordinary post's timestamp; only the label's hidden text tells them apart, so this
+      // reads that label (Samir's choice; tested December 2026).
       sponsored: sponsoredElement([
         {
-          selectors: [
-            'div[data-pagelet^="FeedUnit"]:has(a[href*="/ads/about"])',
-            'div[data-pagelet^="FeedUnit"]:has(a[aria-label="Sponsored"])',
-            '[role="feed"] > div:has(a[href*="/ads/about"])',
-            '[role="feed"] > div:has(a[aria-label="Sponsored"])',
-          ],
+          selectors: [],
+          labelled: {
+            posts: "[aria-posinset]",
+            // Any hidden label in the post: Facebook moves the "Ad" label between layouts.
+            labels: '[aria-labelledby], a[aria-label="Sponsored"], a[aria-label="Ad"]',
+            texts: ["Ad", "Sponsored"],
+          },
           coveredBy: ["feed"],
         },
       ]),
@@ -989,11 +1009,49 @@ export function activeSelectors(settings: FeedSettings, href: string): string[] 
   };
   return elements.flatMap((value) =>
     value.parts
-      ? value.parts
-          .filter((part) => (!part.when || part.when(url)) && !part.coveredBy?.some(covers))
-          .flatMap((part) => part.selectors)
+      ? activeParts(value.parts, url, covers).flatMap((part) =>
+          part.labelled ? [...part.selectors, `${part.labelled.posts}[${SPONSORED_MARK}]`] : part.selectors,
+        )
       : value.selectors,
   );
+}
+const activeParts = (parts: FeedPart[], url: URL, covers: (key: string) => boolean) =>
+  parts.filter((part) => (!part.when || part.when(url)) && !part.coveredBy?.some(covers));
+/** The label rules in force on this page (see FeedPart.labelled). */
+export function activeLabelRules(settings: FeedSettings, href: string): LabelRule[] {
+  const elements = enabledElements(settings, href);
+  if (!elements.some((e) => e.parts?.some((p) => p.labelled))) return [];
+  const url = new URL(href);
+  const site = siteFor(url.hostname)!;
+  const hiding = new Set(elements.filter((e) => !e.parts));
+  const covers = (key: string) => Boolean(site.elements[key] && hiding.has(site.elements[key]));
+  return elements.flatMap((e) => (e.parts ? activeParts(e.parts, url, covers).flatMap((p) => (p.labelled ? [p.labelled] : [])) : []));
+}
+/**
+ * Marks the posts whose own ad label says so, and unmarks any that no longer do. Reads only
+ * each post's label (its text, aria-label or aria-labelledby target). Returns how many posts
+ * are marked.
+ */
+export function markLabelledPosts(root: ParentNode, rules: LabelRule[]): number {
+  let marked = 0;
+  for (const rule of rules) {
+    const texts = new Set(rule.texts);
+    for (const post of root.querySelectorAll(rule.posts)) {
+      const ad = [...post.querySelectorAll(rule.labels)].some((label) => {
+        // A label may point at several pieces (aria-labelledby="a b"): any piece can be the label.
+        const ids = label.getAttribute("aria-labelledby")?.split(/\s+/).filter(Boolean);
+        const pieces = ids?.length
+          ? ids.map((id) => label.ownerDocument.getElementById(id)?.textContent ?? "")
+          : [label.getAttribute("aria-label") ?? label.textContent ?? ""];
+        return pieces.some((text) => texts.has(text.trim()));
+      });
+      if (ad) {
+        marked++;
+        if (!post.hasAttribute(SPONSORED_MARK)) post.setAttribute(SPONSORED_MARK, "");
+      } else if (post.hasAttribute(SPONSORED_MARK)) post.removeAttribute(SPONSORED_MARK);
+    }
+  }
+  return marked;
 }
 export const buildBlockingCss = (settings: FeedSettings, href: string) =>
   activeSelectors(settings, href)

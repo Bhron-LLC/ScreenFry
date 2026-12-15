@@ -95,3 +95,71 @@ describe("Hide sponsored posts and ads", () => {
     expect(off.feedSettings.sites.reddit.sponsored).toBe(true);
   });
 });
+
+/** A tiny stand-in for a page: just what markLabelledPosts touches. */
+class FakeElement {
+  attrs = new Map<string, string>();
+  constructor(
+    public kind: string,
+    attrs: Record<string, string> = {},
+    public textContent = "",
+    public children: FakeElement[] = [],
+    public ownerDocument?: FakeDoc,
+  ) {
+    for (const [k, v] of Object.entries(attrs)) this.attrs.set(k, v);
+  }
+  getAttribute(name: string) {
+    return this.attrs.get(name) ?? null;
+  }
+  hasAttribute(name: string) {
+    return this.attrs.has(name);
+  }
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, value);
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name);
+  }
+  querySelectorAll(selector: string): FakeElement[] {
+    const all = this.children.flatMap((c) => [c, ...c.querySelectorAll("*")]);
+    return selector === "*" ? all : all.filter((e) => selector.split(",").some((s) => e.kind === s.trim()));
+  }
+}
+class FakeDoc {
+  ids = new Map<string, FakeElement>();
+  getElementById(id: string) {
+    return this.ids.get(id) ?? null;
+  }
+}
+
+describe("Facebook's text-only ad label", () => {
+  it("hides a post whose label says Ad, never an ordinary post with a timestamp", async () => {
+    const { markLabelledPosts, activeLabelRules, SPONSORED_MARK, buildBlockingCss } = await import("@feeds/index");
+    const feeds = createDefaultState().feedSettings;
+    const rules = activeLabelRules(feeds, "https://www.facebook.com/");
+    expect(rules).toHaveLength(1);
+    expect(buildBlockingCss(feeds, "https://www.facebook.com/")).toContain(`[aria-posinset][${SPONSORED_MARK}]`);
+    // Stand-ins named after the rule's own selectors.
+    const rule = { ...rules[0], posts: "post", labels: "label" };
+    const doc = new FakeDoc();
+    doc.ids.set("a", new FakeElement("span", {}, "Ad"));
+    doc.ids.set("t", new FakeElement("span", {}, "3 days ago"));
+    const label = (id: string) => new FakeElement("label", { "aria-labelledby": id }, "", [], doc);
+    const ad = new FakeElement("post", {}, "", [label("a")]);
+    const ordinary = new FakeElement("post", {}, "", [label("t")]);
+    const page = new FakeElement("body", {}, "", [ad, ordinary]);
+    expect(markLabelledPosts(page as unknown as ParentNode, [rule])).toBe(1);
+    expect(ad.hasAttribute(SPONSORED_MARK)).toBe(true);
+    expect(ordinary.hasAttribute(SPONSORED_MARK)).toBe(false);
+    // A post that stops being an ad (Facebook reuses post slots) is shown again.
+    doc.ids.set("a", new FakeElement("span", {}, "an hour ago"));
+    markLabelledPosts(page as unknown as ParentNode, [rule]);
+    expect(ad.hasAttribute(SPONSORED_MARK)).toBe(false);
+    // Turned off, or the home feed hidden anyway: no label reading at all.
+    feeds.sites.facebook.sponsored = false;
+    expect(activeLabelRules(feeds, "https://www.facebook.com/")).toEqual([]);
+    feeds.sites.facebook.sponsored = true;
+    feeds.sites.facebook.feed = true;
+    expect(activeLabelRules(feeds, "https://www.facebook.com/")).toEqual([]);
+  });
+});

@@ -1,8 +1,14 @@
-/** Reads URL, selector attributes and media playback state only. No page text or form data. */
+/**
+ * Reads URL, selector attributes and media playback state, plus one exception: on websites
+ * whose ads are marked only by a text label (Facebook's "Ad"), the small label of each post,
+ * to hide sponsored posts (`markLabelledPosts`). No other page text, and no form data.
+ */
 import { migrateState } from "@core/defaults";
 import {
+  activeLabelRules,
   activeShortForm,
   buildBlockingCss,
+  markLabelledPosts,
   enabledElements,
   researchMode,
   shortFormBlock,
@@ -293,6 +299,9 @@ function evaluate() {
   blockedScreen.hide();
   markXTab();
   applyCss(buildBlockingCss(feeds()!, location.href));
+  // Hide sponsored posts known only by their label; runs with every batched evaluation, so
+  // posts Facebook fills in later are checked as they arrive.
+  if (document.body) markLabelledPosts(document.body, activeLabelRules(feeds()!, location.href));
   pauseRestrictedMedia();
   reportMedia();
   if (isTop) {
