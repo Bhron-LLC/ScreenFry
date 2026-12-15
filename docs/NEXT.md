@@ -62,6 +62,16 @@ Who spent the most time on their Earn goal websites (learning apps, reading, exe
 - [ ] Needs accounts or device keys to stop easy cheating: Sign in with Apple or an anonymous key pair per install. Accept that a browser extension can't fully stop faked numbers; keep it friendly (friends' boards, weekly resets).
 - [ ] Same backend as the library (Cloudflare Workers + D1, `services/library`), and the same anonymous install keys. UI: a board on the Earn page; the Mac app could show your rank in the menu.
 
+## Hide sponsored posts and ads (beta)
+
+Samir's request: hide sponsored and promoted posts in feeds, search and recommendations whether or not any other switch is on. It's the **Hide sponsored posts and ads** switch, first on every website's page (group "Ads"), built with `sponsoredElement` in `packages/feed-blockers`.
+
+- [x] On unless turned off, also for existing installs (a switch saved settings never had takes its default, `migrateState`). Share codes list it only when it's off (`x` in the payload).
+- [x] Fry Time leaves it on (`keptInFryTime`), and it doesn't count as a filter Fry Time can pause (`fryTimeHasEffect`).
+- [x] Selectors by page area (`parts`), skipped where another switch already hides the area (`coveredBy`, such as YouTube's home grid when its home feed is hidden).
+- [x] Matched by the websites' own ad elements and attributes, never by reading page text (the extension's privacy promise).
+- [ ] Check each website live. YouTube (home grid, search, beside videos), Reddit and Quora use their own ad elements. X (promoted posts' tracking wrapper), Facebook and Instagram (the link to an ad's details), TikTok (its ad tag) and LinkedIn (sidebar banners) use the best non-text markers known; confirm each on a real feed with ads and adjust.
+
 ## Working on this branch
 
 - Start each session with `git fetch && git merge origin/main` so bug fixes from `main` are here.

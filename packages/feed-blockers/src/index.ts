@@ -14,6 +14,21 @@ export interface FeedElement {
   note?: string;
   /** Another switch that must be on for this one to apply; the UI indents it under that one. */
   requires?: string;
+  /** On for everyone until turned off (other switches start off). */
+  defaultOn?: boolean;
+  /** Fry Time leaves it on (it pauses only the other switches). */
+  keptInFryTime?: boolean;
+  /**
+   * Selectors by page area, instead of `selectors`: each applies where `when` says, and not
+   * where a switch in `coveredBy` already hides that whole area (a hidden home feed needs no
+   * ad hiding inside it).
+   */
+  parts?: FeedPart[];
+}
+export interface FeedPart {
+  selectors: string[];
+  when?: (url: URL) => boolean;
+  coveredBy?: string[];
 }
 /** Blocks a short-form video format (Shorts, Reels…) entirely when its setting is on. */
 export interface ShortFormDefinition {
@@ -80,6 +95,20 @@ const element = (
   when?: (url: URL) => boolean,
   pauseMedia = false,
 ): FeedElement => ({ label, group, selectors, when, pauseMedia });
+/**
+ * "Hide sponsored posts and ads" (Samir's request): on for everyone, kept during Fry Time,
+ * across feeds, search and recommendations. Matched by the websites' own ad elements and
+ * attributes, never by reading page text.
+ */
+const sponsoredElement = (parts: FeedPart[]): FeedElement => ({
+  label: "Hide sponsored posts and ads",
+  group: "Ads",
+  selectors: [],
+  parts,
+  defaultOn: true,
+  keptInFryTime: true,
+  note: "On unless you turn it off. Hides posts and videos marked Sponsored, Promoted or Ad in feeds, search and recommendations, even during Fry Time.",
+});
 const idFrom = (pattern: RegExp) => (url: URL) => pattern.exec(url.pathname)?.[1];
 /** Research mode's switch, indented under the "block entirely" switch it loosens. */
 const researchElement = (
@@ -126,6 +155,51 @@ export const siteDefinitions: SiteDefinition[] = [
       keepScrolling: ["ytd-engagement-panel-section-list-renderer", "#comments"],
     },
     elements: {
+      sponsored: sponsoredElement([
+        // The home grid: hide an ad's whole cell, so no gap is left.
+        {
+          selectors: [
+            "ytd-rich-item-renderer:has(ytd-ad-slot-renderer)",
+            "ytd-rich-section-renderer:has(ytd-statement-banner-renderer, ytd-brand-video-shelf-renderer, ytd-brand-video-singleton-renderer)",
+            "#masthead-ad",
+            "ytd-primetime-promo-renderer",
+          ],
+          when: at("/"),
+          coveredBy: ["home"],
+        },
+        // Search results.
+        {
+          selectors: [
+            "ytd-search-pyv-renderer",
+            "ytd-promoted-video-renderer",
+            "ytd-promoted-sparkles-text-search-renderer",
+          ],
+          when: at("/results"),
+        },
+        // Beside and under the player (the player's own ads are YouTube's to play).
+        {
+          selectors: [
+            "#player-ads",
+            "ytd-companion-slot-renderer",
+            "ytd-action-companion-ad-renderer",
+            'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]',
+          ],
+          when: at("/watch"),
+        },
+        // Anywhere else YouTube places an ad slot, and the mobile site.
+        {
+          selectors: [
+            "ytd-ad-slot-renderer",
+            "ytd-in-feed-ad-layout-renderer",
+            "ytd-promoted-sparkles-web-renderer",
+            "ytd-display-ad-renderer",
+            "ytm-rich-item-renderer:has(ad-slot-renderer)",
+            "ytm-promoted-sparkles-web-renderer",
+            "ytm-companion-ad-renderer",
+            "ad-slot-renderer",
+          ],
+        },
+      ]),
       home: element(
         "Hide home feed",
         "Feeds",
@@ -249,6 +323,13 @@ export const siteDefinitions: SiteDefinition[] = [
       keepScrolling: ['[role="dialog"]'],
     },
     elements: {
+      // Sponsored posts link to their advertiser's ad details; matched by that link, not text.
+      sponsored: sponsoredElement([
+        {
+          selectors: ['article:has(a[href*="/ads/about"])', 'article:has(a[aria-label="Sponsored"])'],
+          coveredBy: ["home"],
+        },
+      ]),
       home: element(
         "Hide home feed",
         "Home page",
@@ -344,6 +425,13 @@ export const siteDefinitions: SiteDefinition[] = [
       scrollSelectors: ['[aria-modal="true"]'],
     },
     elements: {
+      // Promoted posts sit in their own tracking wrapper directly inside a timeline cell
+      // (videos inside ordinary posts use the same wrapper deeper down, so only this shape).
+      sponsored: sponsoredElement([
+        {
+          selectors: ['div[data-testid="cellInnerDiv"]:has(> div > div > [data-testid="placementTracking"])'],
+        },
+      ]),
       forYou: element(
         "Hide For You feed",
         "Home page",
@@ -421,6 +509,20 @@ export const siteDefinitions: SiteDefinition[] = [
     name: "Reddit",
     domains: ["reddit.com"],
     elements: {
+      sponsored: sponsoredElement([
+        {
+          selectors: [
+            "shreddit-ad-post",
+            "article:has(> shreddit-ad-post)",
+            "shreddit-comments-page-ad",
+            "shreddit-sidebar-ad",
+            "shreddit-dynamic-ad-link",
+            // Old Reddit.
+            ".promotedlink",
+            ".link.promoted",
+          ],
+        },
+      ]),
       home: element(
         "Hide home feed",
         "Feeds",
@@ -572,6 +674,14 @@ export const siteDefinitions: SiteDefinition[] = [
       keepScrolling: ['[data-e2e*="comment"]', '[class*="RightPanel"]'],
     },
     elements: {
+      sponsored: sponsoredElement([
+        {
+          selectors: [
+            '[data-e2e="recommend-list-item-container"]:has([data-e2e="ad-tag"])',
+            'article:has([data-e2e="ad-tag"])',
+          ],
+        },
+      ]),
       forYou: element(
         "Hide For You feed",
         "Feeds",
@@ -691,6 +801,18 @@ export const siteDefinitions: SiteDefinition[] = [
     // Checked against signed-in Facebook (Nov 2026): class names are generated, so these use
     // roles, labels, headings and link addresses.
     elements: {
+      // Sponsored posts carry a link to their ad details (or one labelled Sponsored).
+      sponsored: sponsoredElement([
+        {
+          selectors: [
+            'div[data-pagelet^="FeedUnit"]:has(a[href*="/ads/about"])',
+            'div[data-pagelet^="FeedUnit"]:has(a[aria-label="Sponsored"])',
+            '[role="feed"] > div:has(a[href*="/ads/about"])',
+            '[role="feed"] > div:has(a[aria-label="Sponsored"])',
+          ],
+          coveredBy: ["feed"],
+        },
+      ]),
       feed: element(
         "Hide home feed",
         "Home page",
@@ -728,6 +850,15 @@ export const siteDefinitions: SiteDefinition[] = [
     // so these use test ids, the right column's label and link addresses. The floating
     // Messaging bar lives in a sealed part of the page that styles can't reach.
     elements: {
+      sponsored: sponsoredElement([
+        {
+          selectors: [
+            ".ad-banner-container",
+            "[data-ad-banner]",
+            'div[data-id^="urn:li:sponsored"]',
+          ],
+        },
+      ]),
       feed: element(
         "Hide home feed",
         "Home page",
@@ -760,6 +891,15 @@ export const siteDefinitions: SiteDefinition[] = [
     // Checked against signed-in Quora (Nov 2026): it marks its parts with "dom_annotate_*"
     // classes, and its top bar links use full addresses.
     elements: {
+      sponsored: sponsoredElement([
+        {
+          selectors: [
+            '[class*="dom_annotate_ad_"]',
+            ".dom_annotate_google_ad",
+            '[class*="dom_annotate_multifeed_bundle_"][class*="AdBundle"]',
+          ],
+        },
+      ]),
       home: element("Hide home feed", "Feeds", [".dom_annotate_multifeed_home", "#mainContent"], at("/"), true),
       following: element(
         "Hide Following feed",
@@ -829,8 +969,25 @@ export function researchMode(
     ? research
     : undefined;
 }
-export const activeSelectors = (settings: FeedSettings, href: string) =>
-  enabledElements(settings, href).flatMap((value) => value.selectors);
+export function activeSelectors(settings: FeedSettings, href: string): string[] {
+  const elements = enabledElements(settings, href);
+  if (!elements.some((e) => e.parts)) return elements.flatMap((value) => value.selectors);
+  const url = new URL(href);
+  const site = siteFor(url.hostname)!;
+  // A part isn't needed where another switch already hides its whole area.
+  const hiding = new Set(elements.filter((e) => !e.parts).map((e) => e));
+  const covers = (key: string) => {
+    const other = site.elements[key];
+    return Boolean(other && hiding.has(other));
+  };
+  return elements.flatMap((value) =>
+    value.parts
+      ? value.parts
+          .filter((part) => (!part.when || part.when(url)) && !part.coveredBy?.some(covers))
+          .flatMap((part) => part.selectors)
+      : value.selectors,
+  );
+}
 export const buildBlockingCss = (settings: FeedSettings, href: string) =>
   activeSelectors(settings, href)
     .map((selector) => `${selector}{display:none!important}`)

@@ -23,7 +23,7 @@ Fill these into the [developer dashboard](https://chrome.google.com/webstore/dev
 > • An optional setup library: find setups other people have published, like "YouTube for studying", preview what one changes, and put it in a loadout. Or publish your own.
 > • An optional password protects your settings from impulsive changes. It never grants extra time.
 >
-> Everything stays in your browser: no account, no analytics, and no record of the websites you visit. The setup library is the only part that goes online, and only after you turn it on: it receives your searches and the setups you choose to publish, never your usage or history. Every control starts off, so nothing changes until you choose.
+> Everything stays in your browser: no account, no analytics, and no record of the websites you visit. The setup library is the only part that goes online, and only after you turn it on: it receives your searches and the setups you choose to publish, never your usage or history. Every control starts off except hiding sponsored posts and ads, so nothing else changes until you choose.
 >
 > On a Mac, the ScreenFry app adds Safari, keeps your setups for every browser and updates everything together.
 
