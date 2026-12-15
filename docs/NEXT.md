@@ -70,7 +70,12 @@ Samir's request: hide sponsored and promoted posts in feeds, search and recommen
 - [x] Fry Time leaves it on (`keptInFryTime`), and it doesn't count as a filter Fry Time can pause (`fryTimeHasEffect`).
 - [x] Selectors by page area (`parts`), skipped where another switch already hides the area (`coveredBy`, such as YouTube's home grid when its home feed is hidden).
 - [x] Matched by the websites' own ad elements and attributes, never by reading page text (the extension's privacy promise).
-- [ ] Check each website live. YouTube (home grid, search, beside videos), Reddit and Quora use their own ad elements. X (promoted posts' tracking wrapper), Facebook and Instagram (the link to an ad's details), TikTok (its ad tag) and LinkedIn (sidebar banners) use the best non-text markers known; confirm each on a real feed with ads and adjust.
+- [x] Tested live in Samir's Safari (December 15, 2026), applying the branch's rules to real pages:
+  - YouTube home: 10 of 10 ads hidden (plus YouTube's own Premium banner); search: 9 of 9; watch page: the sponsored item beside the video.
+  - Reddit home 3/3, Popular 5/5, a subreddit 8/8, a post page (the ad among comments, and the sidebar ad); search showed none.
+  - X home: 7 of 7 promoted posts, no false matches among 36 posts (13 ordinary video posts left alone); the sidebar's promoted trend is now covered too. X search showed no promoted posts to test.
+- [ ] Facebook: ads are labelled "Ad" only through a hidden text label (the same SVG-drawn link as an ordinary post's timestamp), so they can't be found without reading that label. Needs Samir's decision on reading it; the current Facebook rules match nothing.
+- [ ] Instagram, TikTok, LinkedIn, Quora: not tested yet (the Mac's screen locked).
 
 ## Working on this branch
 

@@ -431,6 +431,13 @@ export const siteDefinitions: SiteDefinition[] = [
         {
           selectors: ['div[data-testid="cellInnerDiv"]:has(> div > div > [data-testid="placementTracking"])'],
         },
+        // Promoted trends in the sidebar's "What's happening": their link says src=promoted_trend.
+        {
+          selectors: [
+            'li:has(> div > [data-href*="src=promoted_trend"])',
+            '[data-testid="trend"]:has([href*="src=promoted_trend"], [data-href*="src=promoted_trend"])',
+          ],
+        },
       ]),
       forYou: element(
         "Hide For You feed",
