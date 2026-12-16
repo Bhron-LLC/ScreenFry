@@ -888,8 +888,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         default: return
         }
-        guard let chromeApp = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.chromeBundleID) else { return }
+        // Only the Chrome the user sees: tools such as password helpers run hidden (headless)
+        // copies of Chrome under the same identifier that never quit, and waiting on those left
+        // Chrome closed with a "didn't quit" warning.
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.chromeBundleID)
+            .filter { $0.activationPolicy == .regular }
+        guard let chromeApp = running.first?.bundleURL
+            ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.chromeBundleID) else { return }
         running.forEach { $0.terminate() }
         chromeRestartButton.isEnabled = false
         chromeRestartButton.title = "Restarting…"
@@ -1527,7 +1532,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func eraseInBrowsers(_ browsers: [SettingsBrowser], _ done: @escaping (Set<SettingsBrowser>) -> Void) {
         for browser in browsers {
             SettingsTransfer.requestErase(browser)
-            if NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID).isEmpty,
+            // Hidden (headless) copies of a browser don't count: they never load ScreenFry.
+            if !NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID)
+                .contains(where: { $0.activationPolicy == .regular }),
                let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser.bundleID) {
                 let configuration = NSWorkspace.OpenConfiguration()
                 configuration.activates = false

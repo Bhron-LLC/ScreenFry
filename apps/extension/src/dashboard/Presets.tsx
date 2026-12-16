@@ -9,7 +9,7 @@ import { passwordGate } from "../ui/PasswordPrompt";
 type Notice = { kind: "success" | "error"; text: string };
 
 /**
- * Four ready-made setups. They pop up the first time the settings page opens (a fresh
+ * Five ready-made setups (Bhron mode is Samir's own). They pop up the first time the settings page opens (a fresh
  * install, never after an update), and Websites → Presets opens them again. A preset applies
  * like a pasted share code to the setup in use; the current setup is saved in an empty
  * loadout first. Closing the first offer (✕ I'll choose my own settings) calls `onSkip`, so
