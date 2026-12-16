@@ -119,13 +119,45 @@ enum SettingsTransfer {
         let sentTo = Set(sent["extensionIds"] as? [String] ?? [])
         let requested = (SettingsBridge.read(bridge.eraseURL)?["requestedAt"] as? String)
             .flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date()
+        return copies(in: bridge, since: requested.addingTimeInterval(-activeCopyWindow)).isSubset(of: sentTo)
+    }
+
+    /// The copies of ScreenFry (by extension id) that checked in through `bridge` after `date`.
+    static func copies(in bridge: SettingsBridge, since date: Date) -> Set<String> {
         let copies = SettingsBridge.read(bridge.copiesURL) as? [String: String] ?? [:]
-        let active = copies.compactMap { id, at -> String? in
-            guard let date = ISO8601DateFormatter().date(from: at),
-                  date > requested.addingTimeInterval(-activeCopyWindow) else { return nil }
-            return id
-        }
-        return Set(active).isSubset(of: sentTo)
+        return Set(copies.filter { _, at in ISO8601DateFormatter().date(from: at).map { $0 > date } ?? false }.keys)
+    }
+}
+
+/// What the app knows about ScreenFry in Chrome, worked out from its last check-in. A check-in
+/// only says what was true then: the copy that sent it may since have been turned off or removed.
+enum ChromeState: Equatable {
+    /// Up to date, or the Web Store's copy at whatever version the store has (Chrome updates
+    /// that one by itself, and the store can be behind this app).
+    case connected(version: String, fromStore: Bool)
+    /// The ScreenFry folder's copy, which hasn't loaded this app's version yet.
+    case updating
+    /// Chrome is open, but ScreenFry there has gone quiet.
+    case silent
+    /// The folder's copy and the Web Store's are both running.
+    case twoCopies
+
+    /// How long Chrome can be open (and the Mac awake) without a check-in before ScreenFry
+    /// counts as not running there. Check-ins come about once a minute.
+    static let patience: TimeInterval = 5 * 60
+
+    /// - Parameters:
+    ///   - quietSince: when Chrome could last have been expected to start checking in (it was
+    ///     opened, or the Mac woke), or nil while Chrome isn't running.
+    ///   - copies: how many copies of ScreenFry checked in within the last few minutes.
+    static func of(
+        checkIn: (at: Date, version: String), fromStore: Bool, copies: Int,
+        appVersion: String, quietSince: Date?, now: Date = Date()
+    ) -> ChromeState {
+        if let quietSince, now.timeIntervalSince(max(checkIn.at, quietSince)) > patience { return .silent }
+        if copies > 1 { return .twoCopies }
+        let version = checkIn.version.isEmpty ? appVersion : checkIn.version
+        return fromStore || version == appVersion ? .connected(version: version, fromStore: fromStore) : .updating
     }
 }
 

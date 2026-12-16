@@ -7,6 +7,9 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+- **Fixed: the Mac app didn't work with ScreenFry from the Chrome Web Store.** It now connects to that copy as well as its own, so loadouts, presets and resets reach it. The Web Store can be a version behind; the app shows the version you have and no longer waits for Chrome to update.
+- **Fixed: "Updating" that never finished.** When ScreenFry in Chrome was turned off or removed, the Mac app kept saying it was updating, and Open ScreenFry Settings opened a blocked page. It now says ScreenFry isn't running in Chrome and how to get it back. It also tells you when two copies are on at once.
+
 ## 1.1.1
 
 - **ScreenFry is now open source,** under the GNU General Public License, version 3: anyone can use, study, change and share it, and versions they share must stay open under the same license. Nothing changes in how ScreenFry works.

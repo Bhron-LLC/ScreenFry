@@ -816,21 +816,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let chromeCheckIn = SettingsTransfer.checkIn(.chrome)
         chromeSteps.isHidden = chromeCheckIn != nil && !chromeStepsShownByUser
         chromeStepsToggle.isHidden = chromeCheckIn == nil
-        chromeOpenButton.isHidden = chromeCheckIn == nil
-        if chromeCheckIn == nil { chromeRestartButton.isHidden = true }
+        let state = chromeState()
+        // A quiet copy may be gone, and Chrome shows its settings address as blocked then.
+        chromeOpenButton.isHidden = state == nil || state == .silent
+        chromeRestartButton.isHidden = state != .updating
         chromeStepsToggle.title = chromeSteps.isHidden ? "Show setup steps" : "Hide setup steps"
         if let error = chromePreparationError {
             chromeStatus.stringValue = "Couldn’t prepare Chrome: \(error)"
             chromeDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
-        } else if let checkIn = chromeCheckIn {
+        } else if let state {
             // Proof from Chrome itself. An app update lands once Chrome runs: the extension
             // reloads when it sees the new build (Chrome must be open for that).
-            let current = checkIn.version.isEmpty || checkIn.version == version
-            chromeRestartButton.isHidden = current
-            chromeStatus.stringValue = current
-                ? "Connected · ScreenFry \(checkIn.version.isEmpty ? version : checkIn.version)"
-                : "Updating to \(version)"
-            chromeDot.layer?.backgroundColor = (current ? NSColor.systemGreen : NSColor.systemOrange).cgColor
+            switch state {
+            case .connected(let running, _):
+                chromeStatus.stringValue = "Connected · ScreenFry \(running)"
+                chromeDot.layer?.backgroundColor = NSColor.systemGreen.cgColor
+            case .updating:
+                chromeStatus.stringValue = "Updating to \(version)"
+                chromeDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
+            case .silent:
+                chromeStatus.stringValue = "Not running in Chrome"
+                chromeDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
+            case .twoCopies:
+                chromeStatus.stringValue = "Two copies running"
+                chromeDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
+            }
         } else if UserDefaults.standard.bool(forKey: Self.chromeConfirmedKey) {
             chromeStatus.stringValue = "Setup confirmed by you"
             chromeDot.layer?.backgroundColor = NSColor.systemGreen.cgColor
@@ -841,6 +851,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             chromeStatus.stringValue = "Ready to add to Chrome"
             chromeDot.layer?.backgroundColor = Self.ember.cgColor
         }
+    }
+
+    /// How ScreenFry in Chrome is doing, or nil if it has never checked in.
+    private func chromeState() -> ChromeState? {
+        guard let checkIn = SettingsTransfer.checkIn(.chrome) else { return nil }
+        // Chrome can't check in while it's closed or the Mac sleeps, so quiet counts from when
+        // it last could.
+        let opened = Self.usersChrome().map { $0.launchDate ?? .distantPast }.min()
+        return ChromeState.of(
+            checkIn: (checkIn.at, checkIn.version),
+            fromStore: SettingsTransfer.extensionId(.chrome) == ChromeNativeHost.storeExtensionID,
+            copies: SettingsTransfer.copies(in: SettingsBrowser.chrome.bridge, since: Date().addingTimeInterval(-3 * 60)).count,
+            appVersion: version,
+            quietSince: opened.map { max($0, Self.lastWake) })
+    }
+
+    /// When the Mac last woke from sleep (the distant past if it hasn't slept since starting).
+    private static var lastWake: Date {
+        var time = timeval()
+        var size = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.waketime", &time, &size, nil, 0) == 0, time.tv_sec > 0 else { return .distantPast }
+        return Date(timeIntervalSince1970: TimeInterval(time.tv_sec))
     }
 
     private func refreshSafariStatus() {
@@ -1432,8 +1464,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             var lines: [String] = []
             if let checkIn = SettingsTransfer.checkIn(browser) {
                 lines.append("ScreenFry in \(browser.name) last checked in \(ago(checkIn.at)).")
-                if browser == .chrome, !checkIn.version.isEmpty, checkIn.version != version {
+                switch browser == .chrome ? chromeState() : nil {
+                case .updating:
                     lines.append("Updating to \(version): open/restart Chrome to complete. Restart Chrome above does it for you.")
+                case .silent:
+                    lines.append("It may be turned off, removed or in another Chrome profile. Turn it on at chrome://extensions, or add it again with the setup steps.")
+                case .twoCopies:
+                    lines.append("The Chrome Web Store’s copy and this app’s copy are both on, each with its own settings and time. Keep one and remove the other at chrome://extensions.")
+                case .connected(_, fromStore: true):
+                    lines.append("It’s the Chrome Web Store’s copy, so Chrome updates it when the store has a newer version.")
+                default: break
                 }
             } else {
                 lines.append("Not connected yet. Open \(browser.name) with ScreenFry turned on; it checks in with this app about once a minute.")
