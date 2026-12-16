@@ -7,6 +7,10 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+## 1.0.9
+
+- **Fixed: Restart Chrome said Chrome didn't quit.** If another app runs a hidden copy of Chrome in the background (some password and automation tools do), ScreenFry waited for that copy too, then left Chrome closed. It now restarts only the Chrome you use, and erasing ScreenFry on uninstall starts Chrome when needed.
+
 ## 1.0.8
 
 - **Fixed: X's feed showing again.** X changed its website, and ScreenFry's X settings stopped finding the For You and Following feeds, trends, Who to follow, Premium ads and the menu buttons, so the feed stayed up even after Fry Time ran out. They work on X's new layout and still on the old one.
