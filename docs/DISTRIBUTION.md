@@ -101,9 +101,9 @@ Sparkle only installs updates signed with ScreenFry's private EdDSA key; the app
 
 With an Apple Developer Program membership, create a **Developer ID Application** certificate. Then add these repository secrets: `DEVELOPER_ID_P12` (base64 of the exported .p12), `DEVELOPER_ID_P12_PASSWORD`, `APPLE_TEAM_ID`, plus `APPLE_ID` and `APPLE_APP_PASSWORD` (an app-specific password) for notarization. The Release workflow then signs, notarizes and staples automatically. Safari 18.4 or newer accepts Developer ID–signed, notarized extensions without developer settings.
 
-## Later: Chrome Web Store
+## Chrome Web Store
 
-An unlisted Web Store listing would give one-click Chrome installs and automatic updates. The app's Chrome card could then link to the listing instead of the folder. Store-installed copies skip the folder reload check (`installType` isn't `development`).
+The [Web Store listing](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe) gives one-click Chrome installs and automatic updates, at whatever version was last uploaded there. The Mac app accepts check-ins from that copy as well as its folder's copy. Later, the app's Chrome card could link to the listing instead of the folder. Store-installed copies skip the folder reload check (`installType` isn't `development`).
 
 ## Verifying signing before shipping
 

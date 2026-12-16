@@ -105,8 +105,59 @@ enum SettingsTransfer {
         SettingsBridge.write(["requestedAt": ISO8601DateFormatter().string(from: Date())], to: bridge.eraseURL)
     }
 
-    static func eraseSent(_ browser: SettingsBrowser) -> Bool {
-        FileManager.default.fileExists(atPath: browser.bridge.eraseSentURL.path)
+    /// How recently a copy must have checked in for Erase Everything to wait for it. Copies
+    /// check in about once a minute while the browser runs.
+    static let activeCopyWindow: TimeInterval = 10 * 60
+
+    /// Whether every copy of ScreenFry in the browser has been handed the erase request: each
+    /// copy that checked in within `activeCopyWindow` before the request, or since. Chrome can
+    /// run two (the unpacked one and the Web Store one), sharing this bridge.
+    static func eraseSent(_ browser: SettingsBrowser) -> Bool { eraseSent(in: browser.bridge) }
+
+    static func eraseSent(in bridge: SettingsBridge) -> Bool {
+        guard let sent = SettingsBridge.read(bridge.eraseSentURL) else { return false }
+        let sentTo = Set(sent["extensionIds"] as? [String] ?? [])
+        let requested = (SettingsBridge.read(bridge.eraseURL)?["requestedAt"] as? String)
+            .flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date()
+        return copies(in: bridge, since: requested.addingTimeInterval(-activeCopyWindow)).isSubset(of: sentTo)
+    }
+
+    /// The copies of ScreenFry (by extension id) that checked in through `bridge` after `date`.
+    static func copies(in bridge: SettingsBridge, since date: Date) -> Set<String> {
+        let copies = SettingsBridge.read(bridge.copiesURL) as? [String: String] ?? [:]
+        return Set(copies.filter { _, at in ISO8601DateFormatter().date(from: at).map { $0 > date } ?? false }.keys)
+    }
+}
+
+/// What the app knows about ScreenFry in Chrome, worked out from its last check-in. A check-in
+/// only says what was true then: the copy that sent it may since have been turned off or removed.
+enum ChromeState: Equatable {
+    /// Up to date, or the Web Store's copy at whatever version the store has (Chrome updates
+    /// that one by itself, and the store can be behind this app).
+    case connected(version: String, fromStore: Bool)
+    /// The ScreenFry folder's copy, which hasn't loaded this app's version yet.
+    case updating
+    /// Chrome is open, but ScreenFry there has gone quiet.
+    case silent
+    /// The folder's copy and the Web Store's are both running.
+    case twoCopies
+
+    /// How long Chrome can be open (and the Mac awake) without a check-in before ScreenFry
+    /// counts as not running there. Check-ins come about once a minute.
+    static let patience: TimeInterval = 5 * 60
+
+    /// - Parameters:
+    ///   - quietSince: when Chrome could last have been expected to start checking in (it was
+    ///     opened, or the Mac woke), or nil while Chrome isn't running.
+    ///   - copies: how many copies of ScreenFry checked in within the last few minutes.
+    static func of(
+        checkIn: (at: Date, version: String), fromStore: Bool, copies: Int,
+        appVersion: String, quietSince: Date?, now: Date = Date()
+    ) -> ChromeState {
+        if let quietSince, now.timeIntervalSince(max(checkIn.at, quietSince)) > patience { return .silent }
+        if copies > 1 { return .twoCopies }
+        let version = checkIn.version.isEmpty ? appVersion : checkIn.version
+        return fromStore || version == appVersion ? .connected(version: version, fromStore: fromStore) : .updating
     }
 }
 
@@ -163,7 +214,18 @@ enum ChromeNativeHost {
             .joined()
     }
 
-    /// Lets the ScreenFry folder's extension (and nothing else) talk to this app.
+    /// ScreenFry's Chrome Web Store extension (an Unlisted item for now). Its ID is fixed by
+    /// the store, so it's the same on every Mac.
+    static let storeExtensionID = "epoooaclakcopjgkplhmbffbgcjhmdfe"
+
+    /// The extensions allowed to talk to this app: the ScreenFry folder's unpacked copy and
+    /// the Chrome Web Store copy (nothing else).
+    static var allowedOrigins: [String] {
+        [unpackedExtensionID(path: ChromeInstaller.folder.path), storeExtensionID]
+            .map { "chrome-extension://\($0)/" }
+    }
+
+    /// Lets ScreenFry's own Chrome extensions talk to this app.
     static func register() throws {
         guard let executable = Bundle.main.executablePath else { return }
         let manifest: [String: Any] = [
@@ -171,7 +233,7 @@ enum ChromeNativeHost {
             "description": "ScreenFry check-ins, reset and erase",
             "path": executable,
             "type": "stdio",
-            "allowed_origins": ["chrome-extension://\(unpackedExtensionID(path: ChromeInstaller.folder.path))/"],
+            "allowed_origins": allowedOrigins,
         ]
         try FileManager.default.createDirectory(at: manifestURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let existing = SettingsBridge.read(manifestURL),
