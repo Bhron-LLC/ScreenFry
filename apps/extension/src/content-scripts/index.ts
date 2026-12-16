@@ -218,11 +218,12 @@ function reportMedia() {
 }
 function markXTab() {
   if (siteFor(location.hostname)?.site !== "x") return;
-  const tabs = [
-    ...document.querySelectorAll(
-      '[data-testid="primaryColumn"] [role="tablist"] [role="tab"]',
-    ),
-  ];
+  // The newer layout has no primaryColumn marker; its feed tabs sit in <main>'s header (with
+  // a hidden copy elsewhere on the page).
+  const list =
+    document.querySelector('[data-testid="primaryColumn"] [role="tablist"]') ??
+    document.querySelector('main [role="tablist"]');
+  const tabs = list ? [...list.querySelectorAll('[role="tab"]')] : [];
   const index = tabs.findIndex(
     (tab) => tab.getAttribute("aria-selected") === "true",
   );
