@@ -10,7 +10,7 @@ that changes what ScreenFry does or what it runs on.
 | | |
 | --- | --- |
 | Price | Free. No trial, ads, account or paid tier. |
-| Code | Public on GitHub, **source available, all rights reserved**: there is no open-source license, so don't call it open source (or tick "Open source") until one is chosen. |
+| Code | **Open source** on GitHub under the GNU General Public License, version 3 only (`GPL-3.0-only`), from 1.1.1. |
 | Runs on | Macs with Apple silicon and Intel, macOS 13 Ventura or later. Release builds are universal (arm64 and x86_64) from 1.0.7; `scripts/verify-safari.mjs` fails a release that loses either. |
 | Browsers | Safari and Chrome, each with its own settings and time. Chrome also installs straight from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe) (no Mac app or Developer mode needed there; the store copy updates on Chrome's schedule). |
 | Works offline | Yes. Everything runs on the Mac; the internet is only needed to download it and its updates. |
@@ -56,7 +56,7 @@ Yes. Everything runs on your Mac. It only needs the internet to download ScreenF
 Yes. There's no account, server or analytics. ScreenFry only measures time on websites you've set a rule for, and that stays in your browser. Share codes hold settings, never usage, history or your password.
 
 **Is there a free trial?**
-There's no need: ScreenFry is free, with no ads, account or paid version, and its code is public on GitHub.
+There's no need: ScreenFry is free, with no ads, account or paid version, and it's open source (GPLv3) on GitHub.
 
 **Which Macs does it run on?**
 Macs with Apple silicon and Intel on macOS 13 Ventura or later, in Safari and Chrome. Chrome can also get it from the Chrome Web Store.
