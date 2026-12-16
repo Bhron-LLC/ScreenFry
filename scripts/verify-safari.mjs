@@ -160,7 +160,10 @@ if (/\/Release\/[^/]+\.app\/?$/.test(app)) {
   for (const [name, binary] of [
     ["app", join(app, "Contents/MacOS/ScreenFry")],
     ["Safari extension", join(extension, "Contents/MacOS/ScreenFry Extension")],
-    ["Sparkle", join(app, "Contents/Frameworks/Sparkle.framework/Sparkle")],
+    // The App Store edition carries no Sparkle (checked above).
+    ...(appStore
+      ? []
+      : [["Sparkle", join(app, "Contents/Frameworks/Sparkle.framework/Sparkle")]]),
   ]) {
     if (!existsSync(binary)) {
       errors.push(`missing ${name} binary`);
