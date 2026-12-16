@@ -22,8 +22,10 @@ enum LoginItem {
     private static let offeredKey = "loginItemTurnedOnByDefault"
     /// The first time ScreenFry runs from Applications it starts at login, so updates and the
     /// menu bar icon are there without opening it. The menu and the window can turn it off.
+    /// Never in the App Store edition, which starts at login only once you turn it on.
     static func turnOnByDefaultOnce() {
-        guard !UserDefaults.standard.bool(forKey: offeredKey),
+        guard Flavor.current != .appStore,
+              !UserDefaults.standard.bool(forKey: offeredKey),
               Bundle.main.bundlePath.hasPrefix("/Applications/")
         else { return }
         UserDefaults.standard.set(true, forKey: offeredKey)
@@ -89,12 +91,14 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(entry("Open ScreenFry", #selector(open)))
         menu.addItem(.separator())
-        menu.addItem(entry("Check for Updates…", #selector(check)))
+        if Flavor.current != .appStore { menu.addItem(entry("Check for Updates…", #selector(check))) }
         (modeItem, modeItems) = AppDelegate.choiceMenu("Automatic Updates", ["Off", "Check for Updates", "Install Automatically"], target: self, action: #selector(pickMode(_:)))
+        modeItem.isHidden = Flavor.current == .appStore
         menu.addItem(modeItem)
         login = entry("Start at Login", #selector(toggleLogin))
         menu.addItem(login)
         (beta, channelItems) = AppDelegate.choiceMenu("Update Channel", ["Stable", "Beta (Experimental)"], target: self, action: #selector(pickChannel(_:)))
+        beta.isHidden = Flavor.current == .appStore
         menu.addItem(beta)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit ScreenFry", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

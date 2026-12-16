@@ -7,6 +7,9 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+- Prepare the sandboxed Mac App Store edition, with the Safari extension and Chrome Web Store connection.
+- The Mac App Store edition no longer starts at login on its own. Turn on **Start at login** if you want it there when you log in.
+
 ## 1.1.1
 
 - **ScreenFry is now open source,** under the GNU General Public License, version 3: anyone can use, study, change and share it, and versions they share must stay open under the same license. Nothing changes in how ScreenFry works.
