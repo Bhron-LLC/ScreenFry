@@ -14,6 +14,21 @@ export interface FeedElement {
   note?: string;
   /** Another switch that must be on for this one to apply; the UI indents it under that one. */
   requires?: string;
+  /** More CSS than hiding (for example a layout variable), added while the switch is on. */
+  css?: string;
+  /**
+   * Keys and scrolling the content script swallows while this website's player is full
+   * screen, so they can't open what the switch hides (YouTube's grid of more videos).
+   */
+  fullscreenGuard?: FullscreenGuard;
+}
+export interface FullscreenGuard {
+  /** The player; the guard works only while it (or what holds it) is full screen. */
+  player: string;
+  /** Unmodified keys to swallow, lowercase (`event.key`). */
+  keys: string[];
+  /** Also swallow scrolling down. */
+  wheel?: boolean;
 }
 /** Blocks a short-form video format (Shorts, Reels…) entirely when its setting is on. */
 export interface ShortFormDefinition {
@@ -169,6 +184,19 @@ export const siteDefinitions: SiteDefinition[] = [
         ".ytp-ce-element",
         ".ytp-fullscreen-grid-main-content",
       ]),
+      // Full screen, V (or scrolling down) opens a grid of more videos over the player, and
+      // its strip peeks in at the bottom. Opening it also hides the controls and captions,
+      // so the keys are stopped rather than the grid only hidden (Samir's request).
+      fullscreenGrid: {
+        ...element("Hide recommendations in full screen", "Video page", [
+          ".ytp-fullscreen-grid",
+          ".ytp-fullscreen-grid-expand-button",
+          ".ytp-fullscreen-grid-hover-overlay",
+        ]),
+        note: "In full screen, V and scrolling down no longer bring up YouTube's grid of more videos.",
+        css: ".html5-video-player{--ytp-grid-peek-height:0px!important}",
+        fullscreenGuard: { player: ".html5-video-player", keys: ["v"], wheel: true },
+      },
       shorts: element(
         "Block Shorts entirely",
         "Short-form video",
@@ -832,9 +860,25 @@ export function researchMode(
 export const activeSelectors = (settings: FeedSettings, href: string) =>
   enabledElements(settings, href).flatMap((value) => value.selectors);
 export const buildBlockingCss = (settings: FeedSettings, href: string) =>
-  activeSelectors(settings, href)
-    .map((selector) => `${selector}{display:none!important}`)
-    .join("\n");
+  [
+    ...activeSelectors(settings, href).map((selector) => `${selector}{display:none!important}`),
+    ...enabledElements(settings, href).flatMap((e) => (e.css ? [e.css] : [])),
+  ].join("\n");
+/** The full-screen guard in force on this page, if any (FeedElement.fullscreenGuard). */
+export const activeFullscreenGuard = (settings: FeedSettings, href: string) =>
+  enabledElements(settings, href).find((e) => e.fullscreenGuard)?.fullscreenGuard;
+/** Whether a key or wheel event should be swallowed by the guard (see FeedElement). */
+export function swallowedInFullscreen(
+  guard: FullscreenGuard | undefined,
+  fullscreen: Element | null,
+  event: { type: string; key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; deltaY?: number; editable?: boolean },
+): boolean {
+  if (!guard || !fullscreen) return false;
+  if (!fullscreen.matches(guard.player) && !fullscreen.querySelector(guard.player)) return false;
+  if (event.type === "keydown")
+    return !event.ctrlKey && !event.metaKey && !event.altKey && !event.editable && guard.keys.includes((event.key ?? "").toLowerCase());
+  return event.type === "wheel" && Boolean(guard.wheel) && (event.deltaY ?? 0) > 0;
+}
 /** The site's short-form definition, when its "block entirely" setting is on. */
 export function activeShortForm(
   settings: FeedSettings,
