@@ -10,6 +10,25 @@ Add changes under "Unreleased"; a release turns that heading into its version
 - Prepare the sandboxed Mac App Store edition, with the Safari extension and Chrome Web Store connection.
 - The Mac App Store edition no longer starts at login on its own. Turn on **Start at login** if you want it there when you log in.
 
+## 1.1.1
+
+- **ScreenFry is now open source,** under the GNU General Public License, version 3: anyone can use, study, change and share it, and versions they share must stay open under the same license. Nothing changes in how ScreenFry works.
+
+## 1.1.0
+
+- **Fixed: Restart Chrome still waited on another app's hidden Chrome.** 1.0.9 skipped hidden copies of Chrome, but one can look like a normal app (after the Mac wakes, for example). ScreenFry now skips any Chrome another tool started for itself (in the background or under remote control), so Restart Chrome quits and reopens only yours, and simply opens Chrome when it isn't running.
+- **⌘W closes the ScreenFry window** (File → Close).
+
+## 1.0.9
+
+- **Most popular uses research mode.** Shorts, Reels and video feeds are still blocked, but one opened from a link plays (you can't scroll on to the next one), instead of being blocked entirely.
+- **New preset: Bhron mode,** Samir's own setup: feeds hidden, Shorts from links only, a Brainrot break from 6 pm to 3 am, and Fry Time earned by an hour on UWorld or Mehlman Medical.
+- **Fixed: Restart Chrome said Chrome didn't quit.** If another app runs a hidden copy of Chrome in the background (some password and automation tools do), ScreenFry waited for that copy too, then left Chrome closed. It now restarts only the Chrome you use, and erasing ScreenFry on uninstall starts Chrome when needed.
+
+## 1.0.8
+
+- **Fixed: X's feed showing again.** X changed its website, and ScreenFry's X settings stopped finding the For You and Following feeds, trends, Who to follow, Premium ads and the menu buttons, so the feed stayed up even after Fry Time ran out. They work on X's new layout and still on the old one.
+
 ## 1.0.7
 
 - **Fixed: Instagram research mode let you scroll on past a linked reel.** A reel opened from a link, such as one shared in a chat, now stays on that reel: scrolling and the next-reel arrows no longer move on, and the Reels feed itself stays blocked.

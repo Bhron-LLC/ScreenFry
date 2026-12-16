@@ -25,7 +25,7 @@ The **Mac App Store edition**, including the Safari extension, has been submitte
 | **Optional password** | Protect your settings from impulsive changes. It never grants extra time. |
 | **Private** | Everything stays on your Mac. No account, server or analytics, and no record of the websites you visit. |
 
-Every control starts **off**: a fresh install changes nothing until you choose. Or start from a **preset** (Most popular, Strict mode, Chill mode or Short-free): a fresh install offers them in the Mac app (for every browser at once) and when ScreenFry's settings first open, and **Presets** is always on the Websites page and in the Mac app's Loadouts section. Updates never offer them again.
+Every control starts **off**: a fresh install changes nothing until you choose. Or start from a **preset** (Most popular, Strict mode, Chill mode, Short-free or Bhron mode): a fresh install offers them in the Mac app (for every browser at once) and when ScreenFry's settings first open, and **Presets** is always on the Websites page and in the Mac app's Loadouts section. Updates never offer them again.
 
 ## Supported websites
 
@@ -94,7 +94,7 @@ ScreenFry's app lives in the menu bar and starts at login.
 
 - **Setup:** it walks you through turning on ScreenFry in Safari and Chrome, and shows whether each is connected.
 - **Updates:** the **Updates** section sets the **Update channel** (Stable or Beta) and **Automatic updates**: **Off**, **Check** (offers each new version with its notes and an install bar) or **Install** (asks first, then installs by itself while you're not using ScreenFry). **Check Now** checks any time. After every update a window says what's new; **What's New** beside **About** shows it again. Both browsers update along with the app and keep their settings.
-- **Presets:** a fresh install offers the four presets first, for every browser at once; **Presets…** in the Loadouts section opens them again.
+- **Presets:** a fresh install offers the presets first, for every browser at once; **Presets…** in the Loadouts section opens them again.
 - **Restart Chrome:** when Chrome needs a restart to finish an update, a **Restart Chrome** button appears.
 - **⌘Q** closes the window and leaves ScreenFry in the menu bar; **Quit ScreenFry Completely** (or Quit in the menu bar menu) quits it.
 - **Beta** (Update channel) switches to the beta version, with features still being built and their updates, shown as "1.0.2 Beta 1.1", with a progress bar while it switches. Choosing **Stable** goes straight back.
@@ -138,7 +138,7 @@ ScreenFry hides each website's feeds separately (for example X's For You and Fol
 Yes. Each website can have a daily limit, and when it's used up the website shows a "Time is up!" screen until it resets. You can also earn extra time.
 
 **Is ScreenFry free, and which browsers does it work in?**
-Yes, with no trial, ads, account or paid version. It works in Safari and Chrome, on Macs with Apple silicon and Intel running macOS 13 Ventura or later. Chrome can also get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe).
+Yes, with no trial, ads, account or paid version, and it's [open source](LICENSE) (GPLv3). It works in Safari and Chrome, on Macs with Apple silicon and Intel running macOS 13 Ventura or later. Chrome can also get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe).
 
 **Does it work offline, and is my data private?**
 Yes to both. Everything runs on your Mac, with no account, server or analytics; it only needs the internet to download ScreenFry and its updates. Time is only measured on websites you've set a rule for, and it stays in your browser.
@@ -173,5 +173,9 @@ To try the Chrome extension alone, run `npm run build`, open `chrome://extension
 ## Credits
 
 The interface is inspired by [SocialFocus](https://socialfocus.app); none of its code or artwork is used. Some feed selectors are adapted from [Saner Social Media](https://github.com/tobiasdalhof/sanersocialmedia) under the MIT license, whose full notice ships with both builds.
+
+## License
+
+ScreenFry is free software under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`), and comes with no warranty. Copyright © 2026 Bhron, LLC and Yasser Jaghoori. Code adapted from others keeps its own license: see [third-party notices](apps/extension/public/THIRD_PARTY_NOTICES.txt).
 
 **Docs:** [Architecture](docs/ARCHITECTURE.md) · [Development setup](docs/SETUP.md) · [Testing](docs/TESTING.md) · [Safari](docs/SAFARI.md) · [Distribution](docs/DISTRIBUTION.md) · [Adding a website](docs/ADDING_A_SITE.md) · [Privacy](docs/PRIVACY.md) · [Project brief](docs/PROJECT_BRIEF.md) · [Branding](assets/branding/README.md) · [AI handoff](docs/AI_HANDOFF.md)

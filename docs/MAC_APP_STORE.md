@@ -1,12 +1,12 @@
 # ScreenFry on the Mac App Store
 
-The Mac App Store app contains ScreenFry’s Safari extension. One macOS listing covers both. This edition is based on stable **1.0.7** (it was 1.0.5 until December 9, 2026), without the experimental community library or Focus features on `dev/next`.
+The Mac App Store app contains ScreenFry’s Safari extension. One macOS listing covers both. This edition is based on stable **1.1.1**, without the experimental community library or Focus features on `dev/next`.
 
 ## Submission
 
 - App: **ScreenFry**, macOS; Apple ID `6834149513`; SKU `screenfry-mac`.
 - Bundle IDs: `com.screenfry.ScreenFry` and `com.screenfry.ScreenFry.Extension` (the same as the download).
-- Build **1.0.5 (51)** was archived, exported and uploaded on November 30, 2026, and rejected under guideline 2.4.5(iii). Build 52 (1.0.5) fixed Start at Login. The App Store edition now follows the newest stable release: **1.0.7 (53)**, the same version and build number as the download.
+- Build **1.0.5 (51)** was archived, exported and uploaded on November 30, 2026, and rejected under guideline 2.4.5(iii). Build 52 (1.0.5) fixed Start at Login. The App Store edition now follows the newest stable release: **1.1.1 (57)**, not yet uploaded, the same version and build number as the download.
 - Listing: five 1280×800 screenshots; Productivity / Utilities; 4+; free; all 175 countries or regions; manual release after approval.
 - Privacy policy and Data Not Collected disclosure are published. Review contact is stored only in App Store Connect, not in the repository.
 - China declarations answer **No** to regulated security-assessment features and AIGC services: ScreenFry has neither encrypted instant messaging nor an AI generation service. Both declarations show Active.

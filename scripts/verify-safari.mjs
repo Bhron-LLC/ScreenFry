@@ -87,6 +87,7 @@ for (const file of [
   "blocked.html",
   "onboarding.html",
   "THIRD_PARTY_NOTICES.txt",
+  "LICENSE.txt",
 ]) {
   if (!existsSync(join(resources, file)))
     errors.push(`missing embedded ${file}`);

@@ -54,7 +54,7 @@ People who check **Experimental beta features** in the Mac app (under "Install u
 - **Numbers.** A beta shows as "1.0.2 Beta 1.4": main's version, then the beta number, which counts beta features only (`scripts/beta.mjs`).
   - New beta features raise the minor number (1.4 → 1.5).
   - A rebuild on a newer main keeps it (1.0.3 Beta 1.4).
-  - "N.0" means identical to main. When main has all of the beta's features (the beta went public, released as the next minor version such as 1.1.0), the next series starts at 2.0, and the beta lane leaves the feed until new features arrive (2.1).
+  - "N.0" means identical to main. When main has all of the beta's features (the beta went public, released as the next minor version, such as 1.2.0), the next series starts at 2.0, and the beta lane leaves the feed until new features arrive (2.1).
   - Build numbers order both lanes: main is `47`, a beta built on it `47.<serial>`. So a beta is newer than its main release and older than the next one.
 - **Publishing (the Beta workflow).** After every main release and every push to `dev/next`, it:
   - merges main into `dev/next` (a clash opens an issue and pauses betas);
