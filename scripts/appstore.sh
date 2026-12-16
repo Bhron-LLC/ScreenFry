@@ -23,7 +23,7 @@ xcodegen generate --spec safari/ScreenFry/project.yml
 rm -rf "$ARCHIVE" dist/appstore/export
 mkdir -p dist/appstore
 xcodebuild -project safari/ScreenFry/ScreenFry.xcodeproj -scheme "ScreenFry App Store" \
-  -configuration Release -derivedDataPath dist/appstore -archivePath "$ARCHIVE" \
+  -configuration Release -destination "generic/platform=macOS" -derivedDataPath dist/appstore -archivePath "$ARCHIVE" \
   -allowProvisioningUpdates archive > dist/appstore/archive.log 2>&1 || {
     tail -n 60 dist/appstore/archive.log >&2
     exit 1

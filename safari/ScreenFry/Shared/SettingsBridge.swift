@@ -94,6 +94,9 @@ struct SettingsBridge {
             "codeVersion": message["codeVersion"] as? String ?? "",
             // The browser's live setup as a share code (no usage, history or password).
             "setupCode": message["setupCode"] as? String ?? "",
+            // An id for the browser's ScreenFry storage: a new one means it was wiped, so the
+            // app can offer the setup back (1.0.6 on).
+            "storageId": message["storageId"] as? String ?? "",
         ], to: checkInURL)
         for name in Self.retiredNames {
             try? fm.removeItem(at: directory.appendingPathComponent(name))

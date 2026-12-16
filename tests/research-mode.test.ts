@@ -66,6 +66,23 @@ describe("research mode", () => {
     // Shelves and buttons stay hidden on every other page.
     expect(buildBlockingCss(feedSettings, "https://www.youtube.com/")).toContain("ytd-reel-shelf-renderer");
   });
+
+  it("opens a linked reel but never Instagram's Reels feed, and hides the arrows to the next reel", () => {
+    const { feedSettings } = createDefaultState();
+    feedSettings.sites.instagram.reels = true;
+    feedSettings.sites.instagram.reelsFromLinks = true;
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/reels/DeQ1/")).toBeUndefined();
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/reel/DeQ1/")).toBeUndefined();
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/reels/")).toBe("Instagram Reels");
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/reels/audio/123/")).toBe("Instagram Reels");
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/direct/inbox/")).toBeUndefined();
+    expect(buildBlockingCss(feedSettings, "https://www.instagram.com/reels/DeQ1/")).toContain(
+      '[aria-label="Navigate to next Reel"]',
+    );
+    // Without research mode the whole of Reels stays blocked, as before.
+    feedSettings.sites.instagram.reelsFromLinks = false;
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/reels/DeQ1/")).toBe("Instagram Reels");
+  });
 });
 
 describe("renamed and removed controls", () => {

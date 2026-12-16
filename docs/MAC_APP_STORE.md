@@ -1,12 +1,12 @@
 # ScreenFry on the Mac App Store
 
-The Mac App Store app contains ScreenFry’s Safari extension. One macOS listing covers both. This edition is based on stable **1.0.5**, without the experimental community library or Focus features on `dev/next`.
+The Mac App Store app contains ScreenFry’s Safari extension. One macOS listing covers both. This edition is based on stable **1.0.7** (it was 1.0.5 until December 9, 2026), without the experimental community library or Focus features on `dev/next`.
 
 ## Submission
 
 - App: **ScreenFry**, macOS; Apple ID `6834149513`; SKU `screenfry-mac`.
 - Bundle IDs: `com.screenfry.ScreenFry` and `com.screenfry.ScreenFry.Extension` (the same as the download).
-- Build **1.0.5 (51)** was archived, exported and uploaded on November 30, 2026. Apple finished processing it and it is selected for version 1.0.5.
+- Build **1.0.5 (51)** was archived, exported and uploaded on November 30, 2026, and rejected under guideline 2.4.5(iii). Build 52 (1.0.5) fixed Start at Login. The App Store edition now follows the newest stable release: **1.0.7 (53)**, the same version and build number as the download.
 - Listing: five 1280×800 screenshots; Productivity / Utilities; 4+; free; all 175 countries or regions; manual release after approval.
 - Privacy policy and Data Not Collected disclosure are published. Review contact is stored only in App Store Connect, not in the repository.
 - China declarations answer **No** to regulated security-assessment features and AIGC services: ScreenFry has neither encrypted instant messaging nor an AI generation service. Both declarations show Active.
@@ -63,6 +63,6 @@ npm run appstore -- upload
 
 The script builds the Safari resources, regenerates the Xcode project, archives and verifies it, then exports or uploads. It returns failure when either Xcode step fails; logs are under `dist/appstore`. It never treats a failed upload as success. Do not run builds while the Chrome integration test is using `dist/chrome`.
 
-For an existing verified archive, write a copy of ExportOptions.plist with `destination` = `upload` and use `xcodebuild -exportArchive`; this avoids rebuilding the exact same archive. Increase the App Store targets’ build numbers before another binary upload. Builds 51 (rejected under guideline 2.4.5(iii): it turned on Start at Login by itself) and 52 are used.
+For an existing verified archive, write a copy of ExportOptions.plist with `destination` = `upload` and use `xcodebuild -exportArchive`; this avoids rebuilding the exact same archive. Increase the App Store targets’ build numbers before another binary upload. Builds 51 (rejected under guideline 2.4.5(iii): it turned on Start at Login by itself) and 52 are used. To bring the App Store edition up to a new stable release, merge `main` into this branch and give the App Store targets that release's version and build number.
 
 `npm run store:images` makes store images from a disposable sample setup. It marks onboarding, password and preset offers seen, and refuses screenshots covered by modal dialogs. Inspect every image before uploading. No everyday profile is used.
