@@ -151,6 +151,16 @@ describe("per-site feed and button controls", () => {
     expect(activeSelectors(s, "https://x.com/home").join()).not.toContain(
       'data-screenfry-x-tab="1"',
     );
+    // X's December 2026 layout has no data-testid markers: the feed is <main>'s section and
+    // the sidebar an <aside>, whose search box stays.
+    const home = activeSelectors(s, "https://x.com/home");
+    expect(home).toContain('html[data-screenfry-x-tab="0"] main section[aria-labelledby]');
+    s.sites.x.trending = true;
+    s.sites.x.suggestions = true;
+    const sidebar = activeSelectors(s, "https://x.com/home").filter((selector) => selector.startsWith("aside"));
+    expect(sidebar.join()).toContain('a[href^="/i/trending/"]');
+    expect(sidebar.join()).toContain('a[href^="/i/connect_people"]');
+    expect(sidebar.every((selector) => selector.startsWith("aside section"))).toBe(true);
     s.sites.instagram.reels = false;
     s.sites.instagram.reelsButton = true;
     expect(buildBlockingCss(s, "https://instagram.com")).toContain(

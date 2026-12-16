@@ -135,6 +135,12 @@ Do not run a build while the integration test is using `dist/chrome`.
   - From 0.9.0 with automatic installs on: nothing happened while the window was open; closing it fetched the feed, downloaded 0.9.2, installed it and reopened without a window, then checked the feed again five seconds later.
 - Not covered: the menu bar menu itself (it calls the same code as the app menu's Check for Updates), and a real update from 0.8.1, which runs the old code; the first update to this version may still need clicking or quitting once.
 
+## Chrome Web Store copy and the Chrome card — December 16, 2026
+
+- The published Web Store extension (1.0.0, under its own id) ran in a throwaway headless Chrome whose native messaging host was a debug build of the app with a temporary home folder: with only the folder copy's id allowed it never checked in; with both ids it did.
+- The card was checked in a separate-id test copy with a temporary home folder: a month-old check-in with Chrome open says "Not running in Chrome" without Open ScreenFry Settings or Restart Chrome; a fresh Web Store check-in at 1.0.0 says "Connected · ScreenFry 1.0.0"; fresh check-ins from both copies say "Two copies running". "Updating to …" was checked only in the status logic, along with Chrome just opened, Chrome closed, and Erase Everything waiting for both copies.
+- Not covered: a signed release build in the user's own Chrome, and a wake from sleep.
+
 ## Restart Chrome button — November 11, 2026
 
 - While ScreenFry in Chrome hasn't picked up an update, the Chrome card shows "Updating to …", a Restart Chrome pill beside Open ScreenFry Settings, and a note line saying to open/restart Chrome. The button warns that open tabs close unless Chrome continues where it left off (with a way to that setting), quits Chrome as ⌘Q would, waits up to 20 seconds, and opens it again; if Chrome doesn't quit (it may be asking something), it says so. Seen in a separate-id test copy with an older Chrome check-in; the warning was opened and cancelled, so Chrome itself wasn't restarted in testing.

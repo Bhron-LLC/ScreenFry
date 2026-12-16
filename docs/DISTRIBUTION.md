@@ -54,7 +54,7 @@ People who check **Experimental beta features** in the Mac app (under "Install u
 - **Numbers.** A beta shows as "1.0.2 Beta 1.4": main's version, then the beta number, which counts beta features only (`scripts/beta.mjs`).
   - New beta features raise the minor number (1.4 → 1.5).
   - A rebuild on a newer main keeps it (1.0.3 Beta 1.4).
-  - "N.0" means identical to main. When main has all of the beta's features (the beta went public, released as the next minor version such as 1.1.0), the next series starts at 2.0, and the beta lane leaves the feed until new features arrive (2.1).
+  - "N.0" means identical to main. When main has all of the beta's features (the beta went public, released as the next minor version, such as 1.2.0), the next series starts at 2.0, and the beta lane leaves the feed until new features arrive (2.1).
   - Build numbers order both lanes: main is `47`, a beta built on it `47.<serial>`. So a beta is newer than its main release and older than the next one.
 - **Publishing (the Beta workflow).** After every main release and every push to `dev/next`, it:
   - merges main into `dev/next` (a clash opens an issue and pauses betas);
@@ -101,9 +101,9 @@ Sparkle only installs updates signed with ScreenFry's private EdDSA key; the app
 
 With an Apple Developer Program membership, create a **Developer ID Application** certificate. Then add these repository secrets: `DEVELOPER_ID_P12` (base64 of the exported .p12), `DEVELOPER_ID_P12_PASSWORD`, `APPLE_TEAM_ID`, plus `APPLE_ID` and `APPLE_APP_PASSWORD` (an app-specific password) for notarization. The Release workflow then signs, notarizes and staples automatically. Safari 18.4 or newer accepts Developer ID–signed, notarized extensions without developer settings.
 
-## Later: Chrome Web Store
+## Chrome Web Store
 
-An unlisted Web Store listing would give one-click Chrome installs and automatic updates. The app's Chrome card could then link to the listing instead of the folder. Store-installed copies skip the folder reload check and the pages' stale-background heal (both need `installType` `development`, `isUnpackedChrome`), leaving updates to Chrome.
+The [Web Store listing](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe) gives one-click Chrome installs and automatic updates, at whatever version was last uploaded there. The Mac app accepts check-ins from that copy as well as its folder's copy. Later, the app's Chrome card could link to the listing instead of the folder. Store-installed copies skip the folder reload check and the pages' stale-background heal (both need `installType` `development`, `isUnpackedChrome`), leaving updates to Chrome.
 
 ## Verifying signing before shipping
 

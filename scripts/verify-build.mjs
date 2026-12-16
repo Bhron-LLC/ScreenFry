@@ -47,6 +47,7 @@ for (const file of [
   "onboarding.html",
   "dashboard.html",
   "THIRD_PARTY_NOTICES.txt",
+  "LICENSE.txt",
 ]) {
   if (!existsSync(new URL(file, dist))) errors.push(`missing ${file}`);
 }

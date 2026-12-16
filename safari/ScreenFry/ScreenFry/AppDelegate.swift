@@ -816,21 +816,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let chromeCheckIn = SettingsTransfer.checkIn(.chrome)
         chromeSteps.isHidden = chromeCheckIn != nil && !chromeStepsShownByUser
         chromeStepsToggle.isHidden = chromeCheckIn == nil
-        chromeOpenButton.isHidden = chromeCheckIn == nil
-        if chromeCheckIn == nil { chromeRestartButton.isHidden = true }
+        let state = chromeState()
+        // A quiet copy may be gone, and Chrome shows its settings address as blocked then.
+        chromeOpenButton.isHidden = state == nil || state == .silent
+        chromeRestartButton.isHidden = state != .updating
         chromeStepsToggle.title = chromeSteps.isHidden ? "Show setup steps" : "Hide setup steps"
         if let error = chromePreparationError {
             chromeStatus.stringValue = "Couldn’t prepare Chrome: \(error)"
             chromeDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
-        } else if let checkIn = chromeCheckIn {
+        } else if let state {
             // Proof from Chrome itself. An app update lands once Chrome runs: the extension
             // reloads when it sees the new build (Chrome must be open for that).
-            let current = checkIn.version.isEmpty || checkIn.version == version
-            chromeRestartButton.isHidden = current
-            chromeStatus.stringValue = current
-                ? "Connected · ScreenFry \(checkIn.version.isEmpty ? version : checkIn.version)"
-                : "Updating to \(version)"
-            chromeDot.layer?.backgroundColor = (current ? NSColor.systemGreen : NSColor.systemOrange).cgColor
+            switch state {
+            case .connected(let running, _):
+                chromeStatus.stringValue = "Connected · ScreenFry \(running)"
+                chromeDot.layer?.backgroundColor = NSColor.systemGreen.cgColor
+            case .updating:
+                chromeStatus.stringValue = "Updating to \(version)"
+                chromeDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
+            case .silent:
+                chromeStatus.stringValue = "Not running in Chrome"
+                chromeDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
+            case .twoCopies:
+                chromeStatus.stringValue = "Two copies running"
+                chromeDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
+            }
         } else if UserDefaults.standard.bool(forKey: Self.chromeConfirmedKey) {
             chromeStatus.stringValue = "Setup confirmed by you"
             chromeDot.layer?.backgroundColor = NSColor.systemGreen.cgColor
@@ -841,6 +851,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             chromeStatus.stringValue = "Ready to add to Chrome"
             chromeDot.layer?.backgroundColor = Self.ember.cgColor
         }
+    }
+
+    /// How ScreenFry in Chrome is doing, or nil if it has never checked in.
+    private func chromeState() -> ChromeState? {
+        guard let checkIn = SettingsTransfer.checkIn(.chrome) else { return nil }
+        // Chrome can't check in while it's closed or the Mac sleeps, so quiet counts from when
+        // it last could.
+        let opened = Self.usersChrome().map { $0.launchDate ?? .distantPast }.min()
+        return ChromeState.of(
+            checkIn: (checkIn.at, checkIn.version),
+            fromStore: SettingsTransfer.extensionId(.chrome) == ChromeNativeHost.storeExtensionID,
+            copies: SettingsTransfer.copies(in: SettingsBrowser.chrome.bridge, since: Date().addingTimeInterval(-3 * 60)).count,
+            appVersion: version,
+            quietSince: opened.map { max($0, Self.lastWake) })
+    }
+
+    /// When the Mac last woke from sleep (the distant past if it hasn't slept since starting).
+    private static var lastWake: Date {
+        var time = timeval()
+        var size = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.waketime", &time, &size, nil, 0) == 0, time.tv_sec > 0 else { return .distantPast }
+        return Date(timeIntervalSince1970: TimeInterval(time.tv_sec))
     }
 
     private func refreshSafariStatus() {
@@ -888,8 +920,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         default: return
         }
-        guard let chromeApp = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.chromeBundleID) else { return }
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.chromeBundleID)
+        // Only the Chrome the user runs: tools such as password helpers run their own copies of
+        // Chrome under the same identifier that never quit, and waiting on those left Chrome
+        // closed with a "didn't quit" warning.
+        let running = Self.usersChrome()
+        guard let chromeApp = running.first?.bundleURL
+            ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.chromeBundleID) else { return }
         running.forEach { $0.terminate() }
         chromeRestartButton.isEnabled = false
         chromeRestartButton.title = "Restarting…"
@@ -912,6 +948,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let error { NSLog("ScreenFry: unable to reopen Chrome: \(error.localizedDescription)") }
             }
         }
+    }
+
+    /// The Chrome windows the user works in, leaving out copies other tools run in the
+    /// background (apw, the Apple Passwords command line, keeps one open for days).
+    private static func usersChrome() -> [NSRunningApplication] {
+        NSRunningApplication.runningApplications(withBundleIdentifier: chromeBundleID).filter(isUsersBrowser)
+    }
+
+    /// Whether a running browser is the user's own: a normal app, not started headless or with
+    /// remote control turned on, as automation tools start theirs. Such a copy can still count
+    /// as a normal app (it did after a wake from sleep), so how it was started decides.
+    private static func isUsersBrowser(_ app: NSRunningApplication) -> Bool {
+        guard app.activationPolicy == .regular else { return false }
+        guard let arguments = processArguments(app.processIdentifier) else { return true }
+        return !arguments.contains { $0.hasPrefix("--headless") || $0.hasPrefix("--remote-debugging") }
+    }
+
+    /// A process's launch arguments (after its path), or nil when macOS won't say.
+    private static func processArguments(_ pid: pid_t) -> [String]? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else { return nil }
+        var buffer = [UInt8](repeating: 0, count: size)
+        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return nil }
+        // Layout: argc, the executable path, padding NULs, then argc NUL-terminated arguments.
+        let argc = buffer.withUnsafeBytes { Int($0.load(as: Int32.self)) }
+        var i = MemoryLayout<Int32>.size
+        while i < size, buffer[i] != 0 { i += 1 }
+        while i < size, buffer[i] == 0 { i += 1 }
+        var arguments: [String] = []
+        while i < size, arguments.count < argc {
+            let start = i
+            while i < size, buffer[i] != 0 { i += 1 }
+            arguments.append(String(decoding: buffer[start..<i], as: UTF8.self))
+            i += 1
+        }
+        return Array(arguments.dropFirst())
     }
 
     /// Opens a chrome:// page (and copies its address, as Chrome may decline outside requests).
@@ -1391,8 +1464,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             var lines: [String] = []
             if let checkIn = SettingsTransfer.checkIn(browser) {
                 lines.append("ScreenFry in \(browser.name) last checked in \(ago(checkIn.at)).")
-                if browser == .chrome, !checkIn.version.isEmpty, checkIn.version != version {
+                switch browser == .chrome ? chromeState() : nil {
+                case .updating:
                     lines.append("Updating to \(version): open/restart Chrome to complete. Restart Chrome above does it for you.")
+                case .silent:
+                    lines.append("It may be turned off, removed or in another Chrome profile. Turn it on at chrome://extensions, or add it again with the setup steps.")
+                case .twoCopies:
+                    lines.append("The Chrome Web Store’s copy and this app’s copy are both on, each with its own settings and time. Keep one and remove the other at chrome://extensions.")
+                case .connected(_, fromStore: true):
+                    lines.append("It’s the Chrome Web Store’s copy, so Chrome updates it when the store has a newer version.")
+                default: break
                 }
             } else {
                 lines.append("Not connected yet. Open \(browser.name) with ScreenFry turned on; it checks in with this app about once a minute.")
@@ -1527,7 +1608,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func eraseInBrowsers(_ browsers: [SettingsBrowser], _ done: @escaping (Set<SettingsBrowser>) -> Void) {
         for browser in browsers {
             SettingsTransfer.requestErase(browser)
-            if NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID).isEmpty,
+            // Copies of a browser that other tools drive don't count: they never load ScreenFry.
+            if !NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID)
+                .contains(where: Self.isUsersBrowser),
                let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser.bundleID) {
                 let configuration = NSWorkspace.OpenConfiguration()
                 configuration.activates = false
@@ -1747,6 +1830,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let quit = NSMenuItem(title: "Quit ScreenFry Completely", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         appMenu.addItem(quit)
         appItem.submenu = appMenu
+        // ⌘W closes the window in front, like its close button (the main window goes to the
+        // menu bar).
+        let fileItem = NSMenuItem()
+        main.addItem(fileItem)
+        let file = NSMenu(title: "File")
+        file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        fileItem.submenu = file
         let editItem = NSMenuItem()
         main.addItem(editItem)
         let edit = NSMenu(title: "Edit")
