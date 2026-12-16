@@ -7,6 +7,10 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+## 1.1.1
+
+- **ScreenFry is now open source,** under the GNU General Public License, version 3: anyone can use, study, change and share it, and versions they share must stay open under the same license. Nothing changes in how ScreenFry works.
+
 ## 1.1.0
 
 - **Fixed: Restart Chrome still waited on another app's hidden Chrome.** 1.0.9 skipped hidden copies of Chrome, but one can look like a normal app (after the Mac wakes, for example). ScreenFry now skips any Chrome another tool started for itself (in the background or under remote control), so Restart Chrome quits and reopens only yours, and simply opens Chrome when it isn't running.

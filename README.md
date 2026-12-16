@@ -136,7 +136,7 @@ ScreenFry hides each website's feeds separately (for example X's For You and Fol
 Yes. Each website can have a daily limit, and when it's used up the website shows a "Time is up!" screen until it resets. You can also earn extra time.
 
 **Is ScreenFry free, and which browsers does it work in?**
-Yes, with no trial, ads, account or paid version. It works in Safari and Chrome, on Macs with Apple silicon and Intel running macOS 13 Ventura or later. Chrome can also get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe).
+Yes, with no trial, ads, account or paid version, and it's [open source](LICENSE) (GPLv3). It works in Safari and Chrome, on Macs with Apple silicon and Intel running macOS 13 Ventura or later. Chrome can also get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe).
 
 **Does it work offline, and is my data private?**
 Yes to both. Everything runs on your Mac, with no account, server or analytics; it only needs the internet to download ScreenFry and its updates. Time is only measured on websites you've set a rule for, and it stays in your browser.
@@ -171,5 +171,9 @@ To try the Chrome extension alone, run `npm run build`, open `chrome://extension
 ## Credits
 
 The interface is inspired by [SocialFocus](https://socialfocus.app); none of its code or artwork is used. Some feed selectors are adapted from [Saner Social Media](https://github.com/tobiasdalhof/sanersocialmedia) under the MIT license, whose full notice ships with both builds.
+
+## License
+
+ScreenFry is free software under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`), and comes with no warranty. Copyright © 2026 Bhron, LLC and Yasser Jaghoori. Code adapted from others keeps its own license: see [third-party notices](apps/extension/public/THIRD_PARTY_NOTICES.txt).
 
 **Docs:** [Architecture](docs/ARCHITECTURE.md) · [Development setup](docs/SETUP.md) · [Testing](docs/TESTING.md) · [Safari](docs/SAFARI.md) · [Distribution](docs/DISTRIBUTION.md) · [Adding a website](docs/ADDING_A_SITE.md) · [Privacy](docs/PRIVACY.md) · [Project brief](docs/PROJECT_BRIEF.md) · [Branding](assets/branding/README.md) · [AI handoff](docs/AI_HANDOFF.md)
