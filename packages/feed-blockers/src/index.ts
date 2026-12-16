@@ -489,6 +489,8 @@ export const siteDefinitions: SiteDefinition[] = [
         "Home page",
         [
           'html[data-screenfry-x-tab="0"] [data-testid="primaryColumn"] section[role="region"]',
+          // X's December 2026 layout dropped its data-testid markers.
+          'html[data-screenfry-x-tab="0"] main section[aria-labelledby]',
         ],
         at("/home"),
         true,
@@ -498,6 +500,7 @@ export const siteDefinitions: SiteDefinition[] = [
         "Home page",
         [
           'html[data-screenfry-x-tab="1"] [data-testid="primaryColumn"] section[role="region"]',
+          'html[data-screenfry-x-tab="1"] main section[aria-labelledby]',
         ],
         at("/home"),
         true,
@@ -508,6 +511,7 @@ export const siteDefinitions: SiteDefinition[] = [
         [
           '[data-testid="primaryColumn"] [data-testid="tweetTextarea_0_label"]',
           '[data-testid="primaryColumn"] [data-testid="toolBar"]',
+          "main form:has(textarea)",
         ],
         at("/home"),
       ),
@@ -515,24 +519,34 @@ export const siteDefinitions: SiteDefinition[] = [
         '[data-testid="sidebarColumn"] section',
         // "Today’s News" and live scores sit outside the trends section.
         '[data-testid="sidebarColumn"] [data-testid$="_sidebar"]',
+        // The new layout's sidebar is an <aside>: news links to /i/trending, trends to search.
+        'aside section:has(a[href^="/i/trending/"])',
+        'aside section:has(a[href^="/search"]):not(:has(a[href^="/i/connect_people"]))',
       ]),
       suggestions: element("Hide Who to follow", "Sidebar", [
         '[data-testid="sidebarColumn"] aside',
+        'aside section:has(a[href^="/i/connect_people"])',
       ]),
       premium: element("Hide Premium promotions", "Sidebar", [
         '[data-testid="sidebarColumn"] a[href*="/i/premium_sign_up"]',
+        'aside section:has(a[href*="/i/premium_sign_up"])',
       ]),
       homeButton: element("Hide Home button", "Navigation", [
         '[data-testid="AppTabBar_Home_Link"]',
+        'nav a[href="/home"]',
       ]),
       exploreButton: element("Hide Explore button", "Navigation", [
         '[data-testid="AppTabBar_Explore_Link"]',
+        'nav a[href="/explore"]',
       ]),
       notificationsButton: element("Hide Notifications button", "Navigation", [
         '[data-testid="AppTabBar_Notifications_Link"]',
+        'nav a[href="/notifications"]',
       ]),
       messagesButton: element("Hide Messages button", "Navigation", [
         '[data-testid="AppTabBar_DirectMessage_Link"]',
+        'nav a[href="/messages"]',
+        'nav a[href="/i/chat"]',
       ]),
       grokButton: element("Hide Grok button", "Navigation", [
         'a[href="/i/grok"]',

@@ -15,6 +15,10 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+## 1.0.8
+
+- **Fixed: X's feed showing again.** X changed its website, and ScreenFry's X settings stopped finding the For You and Following feeds, trends, Who to follow, Premium ads and the menu buttons, so the feed stayed up even after Fry Time ran out. They work on X's new layout and still on the old one.
+
 ## 1.0.7
 
 - **Fixed: Instagram research mode let you scroll on past a linked reel.** A reel opened from a link, such as one shared in a chat, now stays on that reel: scrolling and the next-reel arrows no longer move on, and the Reels feed itself stays blocked.
