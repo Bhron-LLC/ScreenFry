@@ -870,7 +870,9 @@ export const activeFullscreenGuard = (settings: FeedSettings, href: string) =>
 /** Whether a key or wheel event should be swallowed by the guard (see FeedElement). */
 export function swallowedInFullscreen(
   guard: FullscreenGuard | undefined,
-  fullscreen: Element | null,
+  // Only what this needs from the full-screen element, so the setup library's Worker (no DOM
+  // types) can build this file too.
+  fullscreen: { matches(selector: string): boolean; querySelector(selector: string): unknown } | null,
   event: { type: string; key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; deltaY?: number; editable?: boolean },
 ): boolean {
   if (!guard || !fullscreen) return false;
