@@ -157,8 +157,10 @@ jobs:
           fi
           # A beta's build number sorts after its main release and before the next (47.3).
           [ "$CHANNEL" = "beta" ] && SIGNING+=(CURRENT_PROJECT_VERSION="${{ inputs.build }}" SCREENFRY_BETA="$BETA")
+          # Any Mac: a universal app (Apple silicon and Intel), not just the runner's architecture.
           xcodebuild -project safari/ScreenFry/ScreenFry.xcodeproj -scheme ScreenFry \
-            -configuration Release -derivedDataPath dist/safari "${SIGNING[@]}" build
+            -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath dist/safari "${SIGNING[@]}" build
           if [ "$HAS_DEVELOPER_ID" = "true" ]; then
             # Sign Sparkle's helpers and every other executable for notarization.
             scripts/sign-developer-id.sh dist/safari/Build/Products/Release/ScreenFry.app

@@ -1,6 +1,6 @@
 import AppKit
 
-/// The four presets, chosen in the Mac app for every browser at once. They're the same as the
+/// The presets (the four, then Samir's own Bhron mode), chosen in the Mac app for every browser at once. They're the same as the
 /// browsers' own (packages/core/src/presets.ts, which tests/presets.test.ts keeps in step with
 /// this list); the app sends only a preset's id and each browser builds it from its registry.
 /// A fresh install offers them once, when the window first opens; an update never does.
@@ -13,8 +13,9 @@ enum AppPresets {
     }
 
     static let all: [Preset] = [
-        Preset(id: "popular", name: "Most popular", summary: "No feeds or Shorts, with an evening break.", points: [
+        Preset(id: "popular", name: "Most popular", summary: "No feeds, Shorts only from links, and an evening break.", points: [
             "Every feed hidden and Shorts, Reels and video feeds blocked, on every website.",
+            "Research mode: a Short or Reel opened from a link still plays, but you can’t scroll on to the next one.",
             "Fry Time from 6 pm to midnight: feeds come back for 30 minutes a day on each website.",
             "Search, links, profiles and messages keep working.",
         ]),
@@ -30,6 +31,11 @@ enum AppPresets {
             "Shorts, Reels and endless video feeds blocked on every website, even from links.",
             "TikTok is blocked, since it’s all short videos.",
             "Everything else stays as it is.",
+        ]),
+        Preset(id: "bhron", name: "Bhron mode", summary: "Samir’s own setup: research mode, an evening break, and Fry Time earned by studying.", points: [
+            "Feeds hidden on YouTube, Instagram, X, Reddit, Substack, TikTok, Facebook and LinkedIn; Shorts, Reels and video feeds open from links only.",
+            "Brainrot, 6 pm to 3 am: a few minutes of feeds a day (YouTube 10, Reddit and Substack 5, Instagram and LinkedIn 3, X 2).",
+            "An hour on UWorld or Mehlman Medical earns 3, then 5, then 7 minutes of Fry Time on YouTube, Instagram, X and Reddit, up to 3 times a day.",
         ]),
     ]
 
@@ -90,7 +96,7 @@ enum AppPresets {
 }
 
 /// The presets sheet over the main window: a short note on what presets are, the four
-/// presets, and ✕ I'll choose my own settings.
+/// presets (Bhron mode across the bottom), and ✕ I'll choose my own settings.
 final class PresetsSheet: NSObject {
     private let window: NSWindow
     private let browsers: [SettingsBrowser]
@@ -142,13 +148,16 @@ final class PresetsSheet: NSObject {
         intro.preferredMaxLayoutWidth = 620
 
         let cards = AppPresets.all.enumerated().map { card($1, tag: $0) }
-        let grid = NSGridView(views: [[cards[0], cards[1]], [cards[2], cards[3]]])
+        let grid = NSGridView(views: [[cards[0], cards[1]], [cards[2], cards[3]], [cards[4], NSGridCell.emptyContentView]])
+        // Bhron mode sits below the four, the full width.
+        grid.cell(for: cards[4])?.row?.mergeCells(in: NSRange(location: 0, length: 2))
         grid.rowSpacing = 12
         grid.columnSpacing = 12
         grid.rowAlignment = .none
         for i in 0..<grid.numberOfRows { grid.row(at: i).yPlacement = .fill }
         for i in 0..<grid.numberOfColumns { grid.column(at: i).xPlacement = .fill }
-        cards.forEach { $0.widthAnchor.constraint(equalToConstant: 304).isActive = true }
+        cards.prefix(4).forEach { $0.widthAnchor.constraint(equalToConstant: 304).isActive = true }
+        cards[4].widthAnchor.constraint(equalToConstant: 620).isActive = true
 
         let note = NSTextField(wrappingLabelWithString: "Each browser’s current setup is saved in an empty loadout there first (a browser with every loadout full keeps its setup instead). Today’s usage and settings passwords stay as they are.")
         note.font = .systemFont(ofSize: 11)
@@ -178,15 +187,16 @@ final class PresetsSheet: NSObject {
     }
 
     private func card(_ preset: AppPresets.Preset, tag: Int) -> NSView {
+        let textWidth: CGFloat = tag == 4 ? 588 : 272
         let name = NSTextField(labelWithString: preset.name)
         name.font = .systemFont(ofSize: 15, weight: .semibold)
         let summary = NSTextField(wrappingLabelWithString: preset.summary)
         summary.font = .systemFont(ofSize: 12, weight: .medium)
-        summary.preferredMaxLayoutWidth = 272
+        summary.preferredMaxLayoutWidth = textWidth
         let points = NSTextField(wrappingLabelWithString: preset.points.map { "• \($0)" }.joined(separator: "\n"))
         points.font = .systemFont(ofSize: 11)
         points.textColor = .secondaryLabelColor
-        points.preferredMaxLayoutWidth = 272
+        points.preferredMaxLayoutWidth = textWidth
         let use = NSButton(title: "Use \(preset.name)", target: self, action: #selector(use(_:)))
         use.bezelStyle = .rounded
         use.bezelColor = Self.ember

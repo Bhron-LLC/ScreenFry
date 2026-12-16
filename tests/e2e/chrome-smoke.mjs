@@ -260,14 +260,14 @@ try {
     /Websites/.test(await body()) &&
       !/Create.*PIN|sealproof|commitment/i.test(await body()),
   );
-  // A fresh install offers the four presets; "✕ I'll choose my own settings" closes them for
+  // A fresh install offers the five presets; "✕ I'll choose my own settings" closes them for
   // good and says where they are.
   const presetsShown = () =>
     evaluate(controller.session, `document.querySelectorAll('.presets-dialog .preset-card').length`);
-  try { await waitFor(async () => (await presetsShown()) === 4, "presets", 4000); } catch {}
+  try { await waitFor(async () => (await presetsShown()) === 5, "presets", 4000); } catch {}
   check(
     "presets pop up on a fresh install",
-    (await presetsShown()) === 4 &&
+    (await presetsShown()) === 5 &&
       /Most popular[\s\S]*Strict mode[\s\S]*Chill mode[\s\S]*Short-free/.test(await body()) &&
       /Presets are ready-made setups/.test(await body()),
   );
@@ -551,6 +551,40 @@ try {
     !(await blockedHere(linkedShort)),
   );
   await cdp("Target.closeTarget", { targetId: linkedShort.id });
+  // Instagram moves on to the next reel inside a swipe container without changing the address.
+  feeds.sites.instagram.reelsFromLinks = true;
+  await send({ type: "SET_FEEDS", feedSettings: feeds });
+  const reelsFeed = await open("https://instagram.com/reels/");
+  await waitFor(
+    async () => (await urlOf(reelsFeed.id)).includes("blocked.html") || (await blockedHere(reelsFeed)),
+    "research mode: the Reels feed",
+  );
+  check("research mode still blocks Instagram's Reels feed", true);
+  await cdp("Target.closeTarget", { targetId: reelsFeed.id });
+  const linkedReel = await open("https://instagram.com/reels/linked/");
+  await evaluate(
+    linkedReel.session,
+    `(()=>{const box=document.createElement('div');box.id='swiper';
+      box.style.cssText='height:400px;overflow-y:auto';
+      setTimeout(()=>{box.style.scrollSnapType='y mandatory'},1200);
+      for(let i=0;i<3;i++){const reel=document.createElement('div');
+        reel.style.cssText='height:400px;scroll-snap-align:start';
+        reel.append(document.createElement('video'));box.append(reel)}
+      document.body.append(box)})()`,
+  );
+  await sleep(2800);
+  await evaluate(linkedReel.session, `document.querySelector('#swiper').scrollTop=400`);
+  await waitFor(
+    () => evaluate(linkedReel.session, `document.querySelector('#swiper').scrollTop===0`),
+    "research mode: held on the linked reel",
+  );
+  check(
+    "research mode keeps a linked reel from scrolling on to the next one",
+    !(await blockedHere(linkedReel)),
+  );
+  await cdp("Target.closeTarget", { targetId: linkedReel.id });
+  feeds.sites.instagram.reelsFromLinks = false;
+  await send({ type: "SET_FEEDS", feedSettings: feeds });
   feeds.sites.youtube.shortsFromLinks = false;
   await send({ type: "SET_FEEDS", feedSettings: feeds });
   feeds = (await getState()).feedSettings;
@@ -792,7 +826,7 @@ try {
     await sleep(1500);
     await evaluate(controller.session, `[...document.querySelectorAll('.page-head button')].find(b=>b.textContent.trim()==='Presets').click()`);
     let opened = false;
-    try { opened = await waitFor(async () => (await presetsShown()) === 4, "presets reopened", 4000); } catch {}
+    try { opened = await waitFor(async () => (await presetsShown()) === 5, "presets reopened", 4000); } catch {}
     check("the Presets button opens the presets again", opened);
     await evaluate(controller.session, `[...document.querySelectorAll('.preset-card button')].find(b=>/Chill mode/.test(b.textContent)).click()`);
     try {

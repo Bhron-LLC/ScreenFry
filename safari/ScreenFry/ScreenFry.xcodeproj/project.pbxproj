@@ -20,12 +20,14 @@
 		2E4ABC2320A75A09C1B57FA2 /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 6D34DFAD7E4751437B0FC818 /* manifest.json */; };
 		4A8E9F697CA30E3002F3EB6B /* ChromeInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27CC3BAA8FA174C2C526059 /* ChromeInstaller.swift */; };
 		52BF8BD282EE58DEA6604CC8 /* blocked.html in Resources */ = {isa = PBXBuildFile; fileRef = 4560C22C5C494F3794B2222A /* blocked.html */; };
+		5C01CB1A772994C4F4CA96AD /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 1DA829949E32C9BB39582B6A /* LICENSE.txt */; };
 		5C021D84B4277C1736B2C841 /* SettingsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B569E73536E468E42DCD24 /* SettingsBridge.swift */; };
 		6B98191F35B7C6F95CCCAA01 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DFC9DF5528FD9C921B13900 /* AppDelegate.swift */; };
 		78E3CE4F459261646100CDFA /* MenuBarIcon@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = B1A46B430766DBFBEE79CC34 /* MenuBarIcon@2x.png */; };
 		83C821571D01DDD1A3C86AAC /* onboarding.html in Resources */ = {isa = PBXBuildFile; fileRef = 6A872869A26315B6CA5A3829 /* onboarding.html */; };
 		8A11629CC6373EA687D70AF4 /* dashboard.html in Resources */ = {isa = PBXBuildFile; fileRef = 634461876F5BA4A4523DEAF4 /* dashboard.html */; };
 		981EEC9E6E12116B3B660379 /* AboutWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D121F86DED7ECFCE62F12399 /* AboutWindow.swift */; };
+		9E1B10DB82360CB659ED1367 /* BrowserSafety.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD38B9DDD13F40FA1974265A /* BrowserSafety.swift */; };
 		A1F212153BD6405065CD1419 /* THIRD_PARTY_NOTICES.txt in Resources */ = {isa = PBXBuildFile; fileRef = A537E66C76A5CAD2E788D19A /* THIRD_PARTY_NOTICES.txt */; };
 		A68510093D81B64776D1E8A9 /* BrandIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = C926A87187A450660B765193 /* BrandIcon.png */; };
 		A923C6E3D8BDB5A060477D85 /* ChromeDeveloperModeOn.png in Resources */ = {isa = PBXBuildFile; fileRef = FA3593CF3775B93D03D09489 /* ChromeDeveloperModeOn.png */; };
@@ -68,6 +70,7 @@
 		0DFC9DF5528FD9C921B13900 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		0E5CAD16438D5FE4A5CCB3DA /* AppLoadouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLoadouts.swift; sourceTree = "<group>"; };
 		164B3CF9D4CBC8B5E50FB717 /* MenuBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBar.swift; sourceTree = "<group>"; };
+		1DA829949E32C9BB39582B6A /* LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.txt; sourceTree = "<group>"; };
 		25E50A404B134A8532C38AE2 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = assets; path = "ScreenFry Extension/Resources/assets"; sourceTree = SOURCE_ROOT; };
 		2BA4FA5D2529FD34165FFDD7 /* ChromeDeveloperModeOff.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ChromeDeveloperModeOff.png; sourceTree = "<group>"; };
 		35F2D751243FE4853323CEDF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -92,6 +95,7 @@
 		C926A87187A450660B765193 /* BrandIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = BrandIcon.png; sourceTree = "<group>"; };
 		CE2515CAFCFFC020BD630A93 /* build.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = build.json; sourceTree = "<group>"; };
 		D121F86DED7ECFCE62F12399 /* AboutWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutWindow.swift; sourceTree = "<group>"; };
+		DD38B9DDD13F40FA1974265A /* BrowserSafety.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserSafety.swift; sourceTree = "<group>"; };
 		E7B569E73536E468E42DCD24 /* SettingsBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBridge.swift; sourceTree = "<group>"; };
 		E82FD0E480FC6AC785318621 /* MenuBarIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = MenuBarIcon.png; sourceTree = "<group>"; };
 		EB9791B687C4F84008BB0A78 /* ScreenFry Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "ScreenFry Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -134,6 +138,7 @@
 				4560C22C5C494F3794B2222A /* blocked.html */,
 				CE2515CAFCFFC020BD630A93 /* build.json */,
 				634461876F5BA4A4523DEAF4 /* dashboard.html */,
+				1DA829949E32C9BB39582B6A /* LICENSE.txt */,
 				6D34DFAD7E4751437B0FC818 /* manifest.json */,
 				6A872869A26315B6CA5A3829 /* onboarding.html */,
 				6B320C01D1AFCD23386C016F /* popup.html */,
@@ -153,6 +158,7 @@
 				7BBAB925D3D0E711CCD25DB6 /* Assets.xcassets */,
 				AA0FFE53F3A9FF3E4D08B3B7 /* BetaChannel.swift */,
 				C926A87187A450660B765193 /* BrandIcon.png */,
+				DD38B9DDD13F40FA1974265A /* BrowserSafety.swift */,
 				C27CC3BAA8FA174C2C526059 /* ChromeInstaller.swift */,
 				480527D94926FC7DE12C154E /* DragTile.swift */,
 				7822C9B140D38DF445003C12 /* Info.plist */,
@@ -294,6 +300,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5C01CB1A772994C4F4CA96AD /* LICENSE.txt in Resources */,
 				A1F212153BD6405065CD1419 /* THIRD_PARTY_NOTICES.txt in Resources */,
 				08DE7B8A364B331969B20072 /* assets in Resources */,
 				52BF8BD282EE58DEA6604CC8 /* blocked.html in Resources */,
@@ -327,6 +334,7 @@
 				CA6072E504801357FBF0A27A /* AppLoadouts.swift in Sources */,
 				C44DB3B1B1C51CC98AA53B91 /* AppPresets.swift in Sources */,
 				23C7A174A50242A2F91E174D /* BetaChannel.swift in Sources */,
+				9E1B10DB82360CB659ED1367 /* BrowserSafety.swift in Sources */,
 				4A8E9F697CA30E3002F3EB6B /* ChromeInstaller.swift in Sources */,
 				EF8305E4F9966B5108923EE2 /* DragTile.swift in Sources */,
 				E1FD1405DF5194B9BB11C8B2 /* MenuBar.swift in Sources */,
@@ -353,14 +361,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = ScreenFry/ScreenFry.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 50;
+				CURRENT_PROJECT_VERSION = 57;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = ScreenFry/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.5;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.screenfry.ScreenFry;
 				PRODUCT_NAME = ScreenFry;
 				SCREENFRY_BETA = "";
@@ -374,14 +382,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = ScreenFry/ScreenFry.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 50;
+				CURRENT_PROJECT_VERSION = 57;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = ScreenFry/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.5;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.screenfry.ScreenFry;
 				PRODUCT_NAME = ScreenFry;
 				SCREENFRY_BETA = "";
@@ -457,7 +465,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "ScreenFry Extension/ScreenFry Extension.entitlements";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 50;
+				CURRENT_PROJECT_VERSION = 57;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = "ScreenFry Extension/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -465,7 +473,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.5;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.screenfry.ScreenFry.Extension;
 				PRODUCT_NAME = "ScreenFry Extension";
 				SDKROOT = macosx;
@@ -476,6 +484,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "arm64 x86_64";
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -533,7 +542,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "ScreenFry Extension/ScreenFry Extension.entitlements";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 50;
+				CURRENT_PROJECT_VERSION = 57;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = "ScreenFry Extension/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -541,7 +550,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.5;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.screenfry.ScreenFry.Extension;
 				PRODUCT_NAME = "ScreenFry Extension";
 				SDKROOT = macosx;

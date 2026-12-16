@@ -64,6 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
     private var installerVolume: URL?
     private var transferStatus: [SettingsBrowser: NSTextField] = [:]
+    /// Restore Previous Setup, per browser: shown when its ScreenFry storage was wiped.
+    private var restoreRows: [SettingsBrowser: NSView] = [:]
+    private var safariGuardTimer: Timer?
     /// This Mac's loadouts, sent to every browser.
     private lazy var loadoutsPanel = AppLoadoutsPanel(browsers: transferBrowsers, window: window)
     /// Presets for every browser, at the top right of the Loadouts card.
@@ -199,6 +202,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             warnAboutOtherCopies()
         }
         refreshState()
+        guardSafariExtension()
+        // Other copies of ScreenFry can get registered at any time (an installer disk opened,
+        // a build), so look again every few minutes.
+        safariGuardTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+            self?.guardSafariExtension()
+        }
         // Browsers check in about once a minute; keep their status current.
         transferTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             if let self { AppPresets.deliver(to: self.transferBrowsers) }
@@ -879,8 +888,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         default: return
         }
-        guard let chromeApp = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.chromeBundleID) else { return }
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.chromeBundleID)
+        // Only the Chrome the user runs: tools such as password helpers run their own copies of
+        // Chrome under the same identifier that never quit, and waiting on those left Chrome
+        // closed with a "didn't quit" warning.
+        let running = Self.usersChrome()
+        guard let chromeApp = running.first?.bundleURL
+            ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.chromeBundleID) else { return }
         running.forEach { $0.terminate() }
         chromeRestartButton.isEnabled = false
         chromeRestartButton.title = "Restarting…"
@@ -903,6 +916,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let error { NSLog("ScreenFry: unable to reopen Chrome: \(error.localizedDescription)") }
             }
         }
+    }
+
+    /// The Chrome windows the user works in, leaving out copies other tools run in the
+    /// background (apw, the Apple Passwords command line, keeps one open for days).
+    private static func usersChrome() -> [NSRunningApplication] {
+        NSRunningApplication.runningApplications(withBundleIdentifier: chromeBundleID).filter(isUsersBrowser)
+    }
+
+    /// Whether a running browser is the user's own: a normal app, not started headless or with
+    /// remote control turned on, as automation tools start theirs. Such a copy can still count
+    /// as a normal app (it did after a wake from sleep), so how it was started decides.
+    private static func isUsersBrowser(_ app: NSRunningApplication) -> Bool {
+        guard app.activationPolicy == .regular else { return false }
+        guard let arguments = processArguments(app.processIdentifier) else { return true }
+        return !arguments.contains { $0.hasPrefix("--headless") || $0.hasPrefix("--remote-debugging") }
+    }
+
+    /// A process's launch arguments (after its path), or nil when macOS won't say.
+    private static func processArguments(_ pid: pid_t) -> [String]? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else { return nil }
+        var buffer = [UInt8](repeating: 0, count: size)
+        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return nil }
+        // Layout: argc, the executable path, padding NULs, then argc NUL-terminated arguments.
+        let argc = buffer.withUnsafeBytes { Int($0.load(as: Int32.self)) }
+        var i = MemoryLayout<Int32>.size
+        while i < size, buffer[i] != 0 { i += 1 }
+        while i < size, buffer[i] == 0 { i += 1 }
+        var arguments: [String] = []
+        while i < size, arguments.count < argc {
+            let start = i
+            while i < size, buffer[i] != 0 { i += 1 }
+            arguments.append(String(decoding: buffer[start..<i], as: UTF8.self))
+            i += 1
+        }
+        return Array(arguments.dropFirst())
     }
 
     /// Opens a chrome:// page (and copies its address, as Chrome may decline outside requests).
@@ -1326,7 +1376,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         separator.boxType = .separator
         let status = helperLabel("")
         transferStatus[browser] = status
-        return [separator, status]
+        let restore = button("Restore Previous Setup", #selector(restorePreviousSetup(_:)), primary: true)
+        let dismiss = button("Not Now", #selector(dismissPreviousSetup(_:)), primary: false)
+        restore.tag = SettingsBrowser.allCases.firstIndex(of: browser) ?? 0
+        dismiss.tag = restore.tag
+        let row = NSStackView(views: [restore, dismiss])
+        row.spacing = 8
+        row.isHidden = true
+        restoreRows[browser] = row
+        return [separator, status, row]
+    }
+
+    // MARK: Safari safety
+
+    /// Keeps Safari on this app's copy of the ScreenFry extension (see SafariExtensionGuard),
+    /// and says so when it had been moved to another copy.
+    private func guardSafariExtension() {
+        guard !Self.isTestCopy else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard SafariExtensionGuard.claim() else { return }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.notice.stringValue = "Safari was using another copy of ScreenFry (a test build or an old copy), which can turn ScreenFry off there. It’s back on this one: if ScreenFry is off in Safari, turn it on again in Safari Settings → Extensions."
+                self.notice.isHidden = false
+            }
+        }
+    }
+
+    @objc private func restorePreviousSetup(_ sender: NSButton) {
+        let browser = SettingsBrowser.allCases[sender.tag]
+        guard let lost = SetupKeeper.lost(browser) else { return }
+        do {
+            try SettingsTransfer.queueSetup(browser, code: lost.code, name: "your previous setup")
+            SetupKeeper.forget(browser)
+        } catch {
+            showAlert("Couldn’t restore it", "ScreenFry couldn’t write the request for \(browser.name).")
+        }
+        refreshTransferStatus()
+    }
+
+    @objc private func dismissPreviousSetup(_ sender: NSButton) {
+        SetupKeeper.forget(SettingsBrowser.allCases[sender.tag])
+        refreshTransferStatus()
     }
 
     private func refreshTransferStatus() {
@@ -1337,6 +1428,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Date().timeIntervalSince(date) < 60 ? "just now" : relative.localizedString(for: date, relativeTo: Date())
         }
         for (browser, label) in transferStatus {
+            SetupKeeper.observe(browser)
             var lines: [String] = []
             if let checkIn = SettingsTransfer.checkIn(browser) {
                 lines.append("ScreenFry in \(browser.name) last checked in \(ago(checkIn.at)).")
@@ -1354,6 +1446,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     ? "Reset to defaults \(ago(at))."
                     : "\(browser.name) didn’t reset: \(result.error ?? "unknown error")")
             }
+            let lost = SetupKeeper.lost(browser)
+            if let lost {
+                lines.append("ScreenFry in \(browser.name) started over with empty storage, so its settings were lost. Restore the setup it had \(ago(lost.at))? It applies the next time ScreenFry there checks in.")
+            }
+            restoreRows[browser]?.isHidden = lost == nil
             label.stringValue = lines.joined(separator: " ")
         }
     }
@@ -1385,6 +1482,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // This Mac's own loadouts go too, and presets still waiting for a browser.
         AppLoadouts.clear()
         AppPresets.clearPending()
+        SetupKeeper.clear()
         loadoutsPanel.refresh()
         var failures: [String] = []
         for browser in connected {
@@ -1470,7 +1568,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func eraseInBrowsers(_ browsers: [SettingsBrowser], _ done: @escaping (Set<SettingsBrowser>) -> Void) {
         for browser in browsers {
             SettingsTransfer.requestErase(browser)
-            if NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID).isEmpty,
+            // Copies of a browser that other tools drive don't count: they never load ScreenFry.
+            if !NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID)
+                .contains(where: Self.isUsersBrowser),
                let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser.bundleID) {
                 let configuration = NSWorkspace.OpenConfiguration()
                 configuration.activates = false
@@ -1690,6 +1790,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let quit = NSMenuItem(title: "Quit ScreenFry Completely", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         appMenu.addItem(quit)
         appItem.submenu = appMenu
+        // ⌘W closes the window in front, like its close button (the main window goes to the
+        // menu bar).
+        let fileItem = NSMenuItem()
+        main.addItem(fileItem)
+        let file = NSMenu(title: "File")
+        file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        fileItem.submenu = file
         let editItem = NSMenuItem()
         main.addItem(editItem)
         let edit = NSMenu(title: "Edit")

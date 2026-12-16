@@ -10,6 +10,36 @@ Add changes under "Unreleased"; a release turns that heading into its version
 - In Chrome, earn goals only count while you're actually on the goal website: switching to another tab, window or app stops the clock right away, even when the browser is slow to notice the switch.
 - In Chrome, coming back to a goal website no longer makes its Earn counter jump ahead by up to a minute and a half. The counter, Fry Time left and the daily limit timer pick up from where they really are.
 
+## 1.1.1
+
+- **ScreenFry is now open source,** under the GNU General Public License, version 3: anyone can use, study, change and share it, and versions they share must stay open under the same license. Nothing changes in how ScreenFry works.
+
+## 1.1.0
+
+- **Fixed: Restart Chrome still waited on another app's hidden Chrome.** 1.0.9 skipped hidden copies of Chrome, but one can look like a normal app (after the Mac wakes, for example). ScreenFry now skips any Chrome another tool started for itself (in the background or under remote control), so Restart Chrome quits and reopens only yours, and simply opens Chrome when it isn't running.
+- **⌘W closes the ScreenFry window** (File → Close).
+
+## 1.0.9
+
+- **Most popular uses research mode.** Shorts, Reels and video feeds are still blocked, but one opened from a link plays (you can't scroll on to the next one), instead of being blocked entirely.
+- **New preset: Bhron mode,** Samir's own setup: feeds hidden, Shorts from links only, a Brainrot break from 6 pm to 3 am, and Fry Time earned by an hour on UWorld or Mehlman Medical.
+- **Fixed: Restart Chrome said Chrome didn't quit.** If another app runs a hidden copy of Chrome in the background (some password and automation tools do), ScreenFry waited for that copy too, then left Chrome closed. It now restarts only the Chrome you use, and erasing ScreenFry on uninstall starts Chrome when needed.
+
+## 1.0.8
+
+- **Fixed: X's feed showing again.** X changed its website, and ScreenFry's X settings stopped finding the For You and Following feeds, trends, Who to follow, Premium ads and the menu buttons, so the feed stayed up even after Fry Time ran out. They work on X's new layout and still on the old one.
+
+## 1.0.7
+
+- **Fixed: Instagram research mode let you scroll on past a linked reel.** A reel opened from a link, such as one shared in a chat, now stays on that reel: scrolling and the next-reel arrows no longer move on, and the Reels feed itself stays blocked.
+- **ScreenFry runs on Intel Macs** (macOS 13 or later) as well as Macs with Apple silicon.
+- **About** in ScreenFry's settings and in the Mac app now says everything ScreenFry does: Shorts and Reels, limits, windows, Earn and Share.
+
+## 1.0.6
+
+- **Fixed: Safari turning ScreenFry off and losing its settings.** Safari runs one copy of ScreenFry, and when it switched to another copy on the Mac (an old copy in the Trash, an installer disk or a test build), it turned ScreenFry off and started it with empty storage. The Mac app now keeps Safari on the installed copy, checking when it opens and every 10 minutes, and says so if Safari had moved to another copy.
+- When ScreenFry in a browser starts over with empty storage, the Mac app offers **Restore Previous Setup** to bring back the setup it had.
+
 ## 1.0.5
 
 - **Presets in the Mac app**: a fresh install offers the four presets as soon as ScreenFry opens, for Safari and Chrome at once (a browser you haven't set up yet gets it once ScreenFry is on there). **Presets…** in the Loadouts section opens them again.
