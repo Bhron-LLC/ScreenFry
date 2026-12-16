@@ -66,6 +66,23 @@ describe("research mode", () => {
     // Shelves and buttons stay hidden on every other page.
     expect(buildBlockingCss(feedSettings, "https://www.youtube.com/")).toContain("ytd-reel-shelf-renderer");
   });
+
+  it("opens a linked reel but never Instagram's Reels feed, and hides the arrows to the next reel", () => {
+    const { feedSettings } = createDefaultState();
+    feedSettings.sites.instagram.reels = true;
+    feedSettings.sites.instagram.reelsFromLinks = true;
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/reels/DeQ1/")).toBeUndefined();
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/reel/DeQ1/")).toBeUndefined();
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/reels/")).toBe("Instagram Reels");
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/reels/audio/123/")).toBe("Instagram Reels");
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/direct/inbox/")).toBeUndefined();
+    expect(buildBlockingCss(feedSettings, "https://www.instagram.com/reels/DeQ1/")).toContain(
+      '[aria-label="Navigate to next Reel"]',
+    );
+    // Without research mode the whole of Reels stays blocked, as before.
+    feedSettings.sites.instagram.reelsFromLinks = false;
+    expect(shortFormBlock(feedSettings, "https://www.instagram.com/reels/DeQ1/")).toBe("Instagram Reels");
+  });
 });
 
 describe("renamed and removed controls", () => {
@@ -107,5 +124,33 @@ describe("Reddit's suggested videos", () => {
     expect(css).toContain(".overlay-recommendations{display:none!important}");
     expect(css).toContain("div:has(> .overlay-header + .overlay-recommendations)");
     expect(siteFor("reddit.com")?.shadowHosts).toContain("shreddit-player-2");
+  });
+});
+
+describe("YouTube's full-screen grid of more videos", () => {
+  it("hides the grid and stops V and scrolling down in full screen, only when switched on", async () => {
+    const { createDefaultState } = await import("@core/defaults");
+    const { activeFullscreenGuard, buildBlockingCss, swallowedInFullscreen } = await import("@feeds/index");
+    const watch = "https://www.youtube.com/watch?v=abc";
+    const feeds = createDefaultState().feedSettings;
+    expect(activeFullscreenGuard(feeds, watch)).toBeUndefined();
+    expect(buildBlockingCss(feeds, watch)).not.toContain("ytp-fullscreen-grid");
+    feeds.sites.youtube.fullscreenGrid = true;
+    const css = buildBlockingCss(feeds, watch);
+    expect(css).toContain(".ytp-fullscreen-grid{display:none!important}");
+    expect(css).toContain("--ytp-grid-peek-height:0px!important");
+    const guard = activeFullscreenGuard(feeds, watch);
+    // A stand-in for the full-screen element, holding YouTube's player.
+    const full = { matches: () => false, querySelector: (s: string) => (s === ".html5-video-player" ? {} : null) } as unknown as Element;
+    expect(swallowedInFullscreen(guard, full, { type: "keydown", key: "v" })).toBe(true);
+    expect(swallowedInFullscreen(guard, full, { type: "keydown", key: "V" })).toBe(true);
+    expect(swallowedInFullscreen(guard, full, { type: "wheel", deltaY: 120 })).toBe(true);
+    // Everything else still reaches YouTube: other keys, shortcuts, typing, scrolling up,
+    // and anything outside full screen.
+    expect(swallowedInFullscreen(guard, full, { type: "keydown", key: "k" })).toBe(false);
+    expect(swallowedInFullscreen(guard, full, { type: "keydown", key: "v", metaKey: true })).toBe(false);
+    expect(swallowedInFullscreen(guard, full, { type: "keydown", key: "v", editable: true })).toBe(false);
+    expect(swallowedInFullscreen(guard, full, { type: "wheel", deltaY: -120 })).toBe(false);
+    expect(swallowedInFullscreen(guard, null, { type: "keydown", key: "v" })).toBe(false);
   });
 });

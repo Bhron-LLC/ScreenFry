@@ -33,7 +33,7 @@ Every supported website is one entry in the site registry, `siteDefinitions` in 
 4. Update the test that asserts the launch-site list (`tests/storage.test.ts`, "uses the launch sites…").
 5. Run `npm run check` and `npm run test:e2e`. `tests/site-registry.test.ts` fails if an entry is incomplete.
 
-Existing installs pick the new site up on their next load: a default, unrestricted rule is added and all its controls start off.
+Existing installs pick the new site up on their next load: a default, unrestricted rule is added and its controls start off, except **Hide sponsored posts and ads**. Give the site one with `sponsoredElement([...])` if it shows ads: parts by page area, matched by the site's own ad elements or attributes (never page text), each with `coveredBy` naming the switches that already hide that area.
 
 ## Notes
 

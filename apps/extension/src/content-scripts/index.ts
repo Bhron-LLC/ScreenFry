@@ -1,8 +1,16 @@
-/** Reads URL, selector attributes and media playback state only. No page text or form data. */
+/**
+ * Reads URL, selector attributes and media playback state, plus one exception: on websites
+ * whose ads are marked only by a text label (Facebook's "Ad"), the small label of each post,
+ * to hide sponsored posts (`markLabelledPosts`). No other page text, and no form data.
+ */
 import { migrateState } from "@core/defaults";
 import {
+  activeFullscreenGuard,
+  activeLabelRules,
   activeShortForm,
   buildBlockingCss,
+  markLabelledPosts,
+  swallowedInFullscreen,
   enabledElements,
   researchMode,
   shortFormBlock,
@@ -293,6 +301,10 @@ function evaluate() {
   blockedScreen.hide();
   markXTab();
   applyCss(buildBlockingCss(feeds()!, location.href));
+  setFullscreenGuard(activeFullscreenGuard(feeds()!, location.href));
+  // Hide sponsored posts known only by their label; runs with every batched evaluation, so
+  // posts Facebook fills in later are checked as they arrive.
+  if (document.body) markLabelledPosts(document.body, activeLabelRules(feeds()!, location.href));
   pauseRestrictedMedia();
   reportMedia();
   if (isTop) {
@@ -544,13 +556,54 @@ function guardScroll(event: Event) {
     event.stopImmediatePropagation();
   }
 }
+/**
+ * Research mode: swipe containers (vertical scroll-snap) around a video, and where they stood
+ * when the linked video was open. Instagram moves on to the next reel inside one without
+ * changing the address, so the address alone can't tell the linked reel from the next.
+ */
+let heldScroll = new WeakMap<Element, number>();
+let seenVideos = new WeakSet<Element>();
+function holdVideoScroll() {
+  if (!guardedResearch) return;
+  for (const video of document.querySelectorAll("video")) {
+    if (seenVideos.has(video)) continue;
+    // A video can arrive before its container's styles, so look again until one is found.
+    for (let box = video.parentElement; box && box !== document.body; box = box.parentElement) {
+      if (heldScroll.has(box)) {
+        seenVideos.add(video);
+        break;
+      }
+      const style = getComputedStyle(box);
+      if (/^(auto|scroll)$/.test(style.overflowY) && /\b(y|block|both)\b/.test(style.scrollSnapType)) {
+        heldScroll.set(box, box.scrollTop);
+        seenVideos.add(video);
+        break;
+      }
+    }
+  }
+}
+function holdScroll(event: Event) {
+  const box = event.target;
+  if (!guardedResearch || !(box instanceof Element)) return;
+  const at = heldScroll.get(box);
+  // Small moves are the container settling on the same video; a third of a screen is the next.
+  if (at !== undefined && Math.abs(box.scrollTop - at) > box.clientHeight / 3)
+    box.scrollTo({ top: at, behavior: "instant" });
+}
 let scrollGuardsInstalled = false;
 function syncScrollGuards() {
   const mode = research();
   guardedResearch = mode && linked && !beyondLinkedVideo() ? mode : undefined;
   const enabled = Boolean(guardedResearch);
+  holdVideoScroll();
   if (enabled === scrollGuardsInstalled) return;
   scrollGuardsInstalled = enabled;
+  if (enabled) window.addEventListener("scroll", holdScroll, true);
+  else {
+    window.removeEventListener("scroll", holdScroll, true);
+    heldScroll = new WeakMap();
+    seenVideos = new WeakSet();
+  }
   for (const event of ["wheel", "touchmove", "keydown"]) {
     // These need preventDefault, but only while a linked video is open in research mode.
     if (enabled)
@@ -560,6 +613,36 @@ function syncScrollGuards() {
       });
     else window.removeEventListener(event, guardScroll, true);
   }
+}
+/**
+ * YouTube's full screen: V and scrolling down open a grid of more videos (and hide the
+ * controls while it's open). With "Hide recommendations in full screen" on, those are
+ * swallowed before YouTube sees them; every other key and all scrolling up still work.
+ */
+let fullscreenGuard: ReturnType<typeof activeFullscreenGuard>;
+let fullscreenGuardInstalled = false;
+function guardFullscreen(event: Event) {
+  const target = event.target as HTMLElement | null;
+  const key = event as KeyboardEvent;
+  const swallow = swallowedInFullscreen(fullscreenGuard, document.fullscreenElement, {
+    type: event.type,
+    key: key.key,
+    ctrlKey: key.ctrlKey,
+    metaKey: key.metaKey,
+    altKey: key.altKey,
+    deltaY: (event as WheelEvent).deltaY,
+    editable: Boolean(target?.isContentEditable || (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))),
+  });
+  if (!swallow) return;
+  event.stopImmediatePropagation();
+  event.preventDefault();
+}
+function setFullscreenGuard(guard: typeof fullscreenGuard) {
+  fullscreenGuard = guard;
+  if (!guard || fullscreenGuardInstalled) return;
+  fullscreenGuardInstalled = true;
+  for (const type of ["keydown", "wheel"])
+    window.addEventListener(type, guardFullscreen, { capture: true, passive: false });
 }
 function startPageWatchers() {
   // CSS already applies to new elements. Only supported social sites need DOM checks

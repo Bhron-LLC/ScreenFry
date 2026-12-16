@@ -211,7 +211,7 @@ Expect the update to go through review again. It's a data-flow change, not a per
   > • An optional setup library: find setups other people have published, preview what one changes, and put it in a loadout. Or publish your own.
 
   Replace "Everything stays on your Mac: no account, no server, no analytics…" with:
-  > Everything stays on your Mac: no account, no analytics, and no record of the websites you visit. The setup library is the only part that goes online, and only after you turn it on. Every control starts off, so nothing changes until you choose.
+  > Everything stays on your Mac: no account, no analytics, and no record of the websites you visit. The setup library is the only part that goes online, and only after you turn it on. Every control starts off except hiding sponsored posts and ads, so nothing else changes until you choose.
 - **Support URL:** keep the GitHub issues link, and add help@bhron.org to the review notes.
 - **App Privacy:** no longer "Data Not Collected". Declare:
   - **User Content → Other User Content:** published setups.

@@ -354,7 +354,7 @@ function sanitizeFeeds(input: FeedSettings): FeedSettings {
   const off = input?.globalEnabled === false;
   for (const site of Object.keys(sites) as FeedSite[])
     for (const key of Object.keys(sites[site]))
-      sites[site][key] = !off && input?.sites?.[site]?.[key] === true;
+      sites[site][key] = !off && (input?.sites?.[site]?.[key] ?? feedDefaults.sites[site][key]) === true;
   return { globalEnabled: true, sites };
 }
 export const setFeeds = (ctx: ActionContext, input: FeedSettings) =>

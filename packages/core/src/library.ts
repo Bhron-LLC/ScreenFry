@@ -126,7 +126,8 @@ const websiteKey = (domain: string) => siteFor(domain)?.site ?? domain;
 
 /**
  * The websites a setup changes: a rule that differs from a fresh install, a window or earn
- * goal naming the website, or a feed blocker on. Site ids for the registry's websites.
+ * goal naming the website, or a feed switch changed from a fresh install. Site ids for the
+ * registry's websites.
  */
 export function setupWebsites(settings: {
   rules: WebsiteRule[];
@@ -144,8 +145,12 @@ export function setupWebsites(settings: {
   for (const w of settings.windows) w.domains.forEach((d) => keys.add(websiteKey(d)));
   for (const g of settings.earnGoals ?? [])
     [...g.goalDomains, ...g.lockedDomains].forEach((d) => keys.add(websiteKey(d)));
-  for (const [site, elements] of Object.entries(settings.feedSettings.sites))
-    if (Object.values(elements ?? {}).some((on) => on === true)) keys.add(site);
+  for (const [site, elements] of Object.entries(settings.feedSettings.sites)) {
+    // Switches that start on (Hide sponsored posts and ads) change nothing while on.
+    const defaults = siteDefinitions.find((s) => s.site === site)?.elements ?? {};
+    if (Object.entries(elements ?? {}).some(([key, on]) => on !== (defaults[key]?.defaultOn === true)))
+      keys.add(site);
+  }
   // Registry websites first, in the registry's order, then other websites alphabetically.
   const order = siteDefinitions.map((s) => s.site as string);
   return [...keys].sort((a, b) => {

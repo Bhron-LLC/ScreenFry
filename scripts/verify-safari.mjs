@@ -127,6 +127,31 @@ if (!errors.length) {
   )
     errors.push("upstream attribution missing");
 }
+// Release builds are universal, so they run on Intel Macs as well as Apple silicon.
+// (Debug builds hold only the building Mac's architecture.)
+if (/\/Release\/[^/]+\.app\/?$/.test(app)) {
+  for (const [name, binary] of [
+    ["app", join(app, "Contents/MacOS/ScreenFry")],
+    ["Safari extension", join(extension, "Contents/MacOS/ScreenFry Extension")],
+    ["Sparkle", join(app, "Contents/Frameworks/Sparkle.framework/Sparkle")],
+  ]) {
+    if (!existsSync(binary)) {
+      errors.push(`missing ${name} binary`);
+      continue;
+    }
+    const archs = execFileSync("/usr/bin/lipo", ["-archs", binary], {
+      encoding: "utf8",
+    })
+      .trim()
+      .split(/\s+/);
+    for (const arch of ["arm64", "x86_64"]) {
+      if (!archs.includes(arch))
+        errors.push(
+          `the ${name} is missing ${arch} (has ${archs.join(" ")}); build Release with -destination 'generic/platform=macOS'`,
+        );
+    }
+  }
+}
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);

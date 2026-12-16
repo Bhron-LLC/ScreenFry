@@ -8,12 +8,20 @@ only beta builds have; they move to a release's section when they go public.
 
 ## Beta
 
+- YouTube: **Hide recommendations in full screen** (Video page). In full screen, V and scrolling down no longer bring up YouTube's grid of more videos, and its strip no longer peeks in at the bottom.
+- **Hide sponsored posts and ads**, on every website and on unless you turn it off: YouTube's sponsored videos and ad cards in the home grid, search and beside videos, and promoted posts on Reddit, Quora, X, Facebook, Instagram, TikTok and LinkedIn. It stays on during Fry Time, and skips anything already hidden.
 - **Setup library** (Share → Library, off until you turn it on): find setups other people have published, like "YouTube for studying". Search by words, website or tag, preview what a setup changes with the same slides as a share code, and put it in any loadout. Upvote or report setups.
 - **Publish a loadout** to the library from the Loadouts tab. Before anything is sent, you see everything that becomes public: only its settings, never your usage, history or password. Delete your published setups any time.
 - The library is the only part of ScreenFry that goes online, and only once it's on. Everything else works the same without it. Details are in the privacy page. Questions or removal requests: help@bhron.org.
 - Ready for ScreenFry from the Chrome Web Store: the app connects to it as well as to the Developer mode copy, and Erase Everything clears both when both are installed.
 
 ## Unreleased
+
+## 1.0.7
+
+- **Fixed: Instagram research mode let you scroll on past a linked reel.** A reel opened from a link, such as one shared in a chat, now stays on that reel: scrolling and the next-reel arrows no longer move on, and the Reels feed itself stays blocked.
+- **ScreenFry runs on Intel Macs** (macOS 13 or later) as well as Macs with Apple silicon.
+- **About** in ScreenFry's settings and in the Mac app now says everything ScreenFry does: Shorts and Reels, limits, windows, Earn and Share.
 
 ## 1.0.6
 

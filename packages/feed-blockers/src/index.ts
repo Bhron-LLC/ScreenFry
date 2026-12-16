@@ -14,7 +14,54 @@ export interface FeedElement {
   note?: string;
   /** Another switch that must be on for this one to apply; the UI indents it under that one. */
   requires?: string;
+  /** On for everyone until turned off (other switches start off). */
+  defaultOn?: boolean;
+  /** Fry Time leaves it on (it pauses only the other switches). */
+  keptInFryTime?: boolean;
+  /**
+   * Selectors by page area, instead of `selectors`: each applies where `when` says, and not
+   * where a switch in `coveredBy` already hides that whole area (a hidden home feed needs no
+   * ad hiding inside it).
+   */
+  parts?: FeedPart[];
+  /** More CSS than hiding (for example a layout variable), added while the switch is on. */
+  css?: string;
+  /**
+   * Keys and scrolling the content script swallows while this website's player is full
+   * screen, so they can't open what the switch hides (YouTube's grid of more videos).
+   */
+  fullscreenGuard?: FullscreenGuard;
 }
+export interface FullscreenGuard {
+  /** The player; the guard works only while it (or what holds it) is full screen. */
+  player: string;
+  /** Unmodified keys to swallow, lowercase (`event.key`). */
+  keys: string[];
+  /** Also swallow scrolling down. */
+  wheel?: boolean;
+}
+export interface FeedPart {
+  selectors: string[];
+  when?: (url: URL) => boolean;
+  coveredBy?: string[];
+  /**
+   * For websites that mark an ad only with a small text label (Facebook's "Ad"): the content
+   * script reads just that label in each post (Samir's choice) and marks the post with
+   * SPONSORED_MARK, which this part's CSS hides. Nothing else on the page is read, and the
+   * label is never stored or sent.
+   */
+  labelled?: LabelRule;
+}
+export interface LabelRule {
+  /** Each post. */
+  posts: string;
+  /** The label inside a post; its text, aria-label or aria-labelledby target is compared. */
+  labels: string;
+  /** Exact label texts that mean an ad. */
+  texts: string[];
+}
+/** Set on a post whose label says it's an ad (see FeedPart.labelled). */
+export const SPONSORED_MARK = "data-screenfry-ad";
 /** Blocks a short-form video format (Shorts, Reels…) entirely when its setting is on. */
 export interface ShortFormDefinition {
   /** Key in `elements` whose switch turns the block on, e.g. "shorts". */
@@ -80,6 +127,20 @@ const element = (
   when?: (url: URL) => boolean,
   pauseMedia = false,
 ): FeedElement => ({ label, group, selectors, when, pauseMedia });
+/**
+ * "Hide sponsored posts and ads" (Samir's request): on for everyone, kept during Fry Time,
+ * across feeds, search and recommendations. Matched by the websites' own ad elements and
+ * attributes, never by reading page text.
+ */
+const sponsoredElement = (parts: FeedPart[]): FeedElement => ({
+  label: "Hide sponsored posts and ads",
+  group: "Ads",
+  selectors: [],
+  parts,
+  defaultOn: true,
+  keptInFryTime: true,
+  note: "On unless you turn it off. Hides posts and videos marked Sponsored, Promoted or Ad in feeds, search and recommendations, even during Fry Time.",
+});
 const idFrom = (pattern: RegExp) => (url: URL) => pattern.exec(url.pathname)?.[1];
 /** Research mode's switch, indented under the "block entirely" switch it loosens. */
 const researchElement = (
@@ -126,6 +187,51 @@ export const siteDefinitions: SiteDefinition[] = [
       keepScrolling: ["ytd-engagement-panel-section-list-renderer", "#comments"],
     },
     elements: {
+      sponsored: sponsoredElement([
+        // The home grid: hide an ad's whole cell, so no gap is left.
+        {
+          selectors: [
+            "ytd-rich-item-renderer:has(ytd-ad-slot-renderer)",
+            "ytd-rich-section-renderer:has(ytd-statement-banner-renderer, ytd-brand-video-shelf-renderer, ytd-brand-video-singleton-renderer)",
+            "#masthead-ad",
+            "ytd-primetime-promo-renderer",
+          ],
+          when: at("/"),
+          coveredBy: ["home"],
+        },
+        // Search results.
+        {
+          selectors: [
+            "ytd-search-pyv-renderer",
+            "ytd-promoted-video-renderer",
+            "ytd-promoted-sparkles-text-search-renderer",
+          ],
+          when: at("/results"),
+        },
+        // Beside and under the player (the player's own ads are YouTube's to play).
+        {
+          selectors: [
+            "#player-ads",
+            "ytd-companion-slot-renderer",
+            "ytd-action-companion-ad-renderer",
+            'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]',
+          ],
+          when: at("/watch"),
+        },
+        // Anywhere else YouTube places an ad slot, and the mobile site.
+        {
+          selectors: [
+            "ytd-ad-slot-renderer",
+            "ytd-in-feed-ad-layout-renderer",
+            "ytd-promoted-sparkles-web-renderer",
+            "ytd-display-ad-renderer",
+            "ytm-rich-item-renderer:has(ad-slot-renderer)",
+            "ytm-promoted-sparkles-web-renderer",
+            "ytm-companion-ad-renderer",
+            "ad-slot-renderer",
+          ],
+        },
+      ]),
       home: element(
         "Hide home feed",
         "Feeds",
@@ -169,6 +275,19 @@ export const siteDefinitions: SiteDefinition[] = [
         ".ytp-ce-element",
         ".ytp-fullscreen-grid-main-content",
       ]),
+      // Full screen, V (or scrolling down) opens a grid of more videos over the player, and
+      // its strip peeks in at the bottom. Opening it also hides the controls and captions,
+      // so the keys are stopped rather than the grid only hidden (Samir's request).
+      fullscreenGrid: {
+        ...element("Hide recommendations in full screen", "Video page", [
+          ".ytp-fullscreen-grid",
+          ".ytp-fullscreen-grid-expand-button",
+          ".ytp-fullscreen-grid-hover-overlay",
+        ]),
+        note: "In full screen, V and scrolling down no longer bring up YouTube's grid of more videos.",
+        css: ".html5-video-player{--ytp-grid-peek-height:0px!important}",
+        fullscreenGuard: { player: ".html5-video-player", keys: ["v"], wheel: true },
+      },
       shorts: element(
         "Block Shorts entirely",
         "Short-form video",
@@ -244,11 +363,18 @@ export const siteDefinitions: SiteDefinition[] = [
     research: {
       setting: "reelsFromLinks",
       requires: "reels",
-      videoId: idFrom(/^\/reels?\/([^/?#]+)/),
+      videoId: idFrom(/^\/reels?\/(?!audio\/)([^/?#]+)/),
       scrollSelectors: ["main", "video"],
       keepScrolling: ['[role="dialog"]'],
     },
     elements: {
+      // Sponsored posts link to their advertiser's ad details; matched by that link, not text.
+      sponsored: sponsoredElement([
+        {
+          selectors: ['article:has(a[href*="/ads/about"])', 'article:has(a[aria-label="Sponsored"])'],
+          coveredBy: ["home"],
+        },
+      ]),
       home: element(
         "Hide home feed",
         "Home page",
@@ -285,7 +411,12 @@ export const siteDefinitions: SiteDefinition[] = [
         undefined,
         true,
       ),
-      reelsFromLinks: researchElement("Reels", "reels", []),
+      // The arrows beside a linked reel move on to the next one without changing the address.
+      reelsFromLinks: researchElement("Reels", "reels", [
+        '[aria-label="Reels navigation controls"]',
+        '[aria-label="Navigate to next Reel"]',
+        '[aria-label="Navigate to previous Reel"]',
+      ]),
       homeButton: element("Hide Home button", "Navigation", [
         'nav a[href="/"]',
         'a:has(svg[aria-label="Home"])',
@@ -339,6 +470,20 @@ export const siteDefinitions: SiteDefinition[] = [
       scrollSelectors: ['[aria-modal="true"]'],
     },
     elements: {
+      // Promoted posts sit in their own tracking wrapper directly inside a timeline cell
+      // (videos inside ordinary posts use the same wrapper deeper down, so only this shape).
+      sponsored: sponsoredElement([
+        {
+          selectors: ['div[data-testid="cellInnerDiv"]:has(> div > div > [data-testid="placementTracking"])'],
+        },
+        // Promoted trends in the sidebar's "What's happening": their link says src=promoted_trend.
+        {
+          selectors: [
+            'li:has(> div > [data-href*="src=promoted_trend"])',
+            '[data-testid="trend"]:has([href*="src=promoted_trend"], [data-href*="src=promoted_trend"])',
+          ],
+        },
+      ]),
       forYou: element(
         "Hide For You feed",
         "Home page",
@@ -416,6 +561,20 @@ export const siteDefinitions: SiteDefinition[] = [
     name: "Reddit",
     domains: ["reddit.com"],
     elements: {
+      sponsored: sponsoredElement([
+        {
+          selectors: [
+            "shreddit-ad-post",
+            "article:has(> shreddit-ad-post)",
+            "shreddit-comments-page-ad",
+            "shreddit-sidebar-ad",
+            "shreddit-dynamic-ad-link",
+            // Old Reddit.
+            ".promotedlink",
+            ".link.promoted",
+          ],
+        },
+      ]),
       home: element(
         "Hide home feed",
         "Feeds",
@@ -567,6 +726,14 @@ export const siteDefinitions: SiteDefinition[] = [
       keepScrolling: ['[data-e2e*="comment"]', '[class*="RightPanel"]'],
     },
     elements: {
+      sponsored: sponsoredElement([
+        {
+          selectors: [
+            '[data-e2e="recommend-list-item-container"]:has([data-e2e="ad-tag"])',
+            'article:has([data-e2e="ad-tag"])',
+          ],
+        },
+      ]),
       forYou: element(
         "Hide For You feed",
         "Feeds",
@@ -686,6 +853,21 @@ export const siteDefinitions: SiteDefinition[] = [
     // Checked against signed-in Facebook (Nov 2026): class names are generated, so these use
     // roles, labels, headings and link addresses.
     elements: {
+      // Facebook draws a post's "Ad" label as a picture, in the same kind of link as an
+      // ordinary post's timestamp; only the label's hidden text tells them apart, so this
+      // reads that label (Samir's choice; tested December 2026).
+      sponsored: sponsoredElement([
+        {
+          selectors: [],
+          labelled: {
+            posts: "[aria-posinset]",
+            // Any hidden label in the post: Facebook moves the "Ad" label between layouts.
+            labels: '[aria-labelledby], a[aria-label="Sponsored"], a[aria-label="Ad"]',
+            texts: ["Ad", "Sponsored"],
+          },
+          coveredBy: ["feed"],
+        },
+      ]),
       feed: element(
         "Hide home feed",
         "Home page",
@@ -723,6 +905,15 @@ export const siteDefinitions: SiteDefinition[] = [
     // so these use test ids, the right column's label and link addresses. The floating
     // Messaging bar lives in a sealed part of the page that styles can't reach.
     elements: {
+      sponsored: sponsoredElement([
+        {
+          selectors: [
+            ".ad-banner-container",
+            "[data-ad-banner]",
+            'div[data-id^="urn:li:sponsored"]',
+          ],
+        },
+      ]),
       feed: element(
         "Hide home feed",
         "Home page",
@@ -755,6 +946,15 @@ export const siteDefinitions: SiteDefinition[] = [
     // Checked against signed-in Quora (Nov 2026): it marks its parts with "dom_annotate_*"
     // classes, and its top bar links use full addresses.
     elements: {
+      sponsored: sponsoredElement([
+        {
+          selectors: [
+            '[class*="dom_annotate_ad_"]',
+            ".dom_annotate_google_ad",
+            '[class*="dom_annotate_multifeed_bundle_"][class*="AdBundle"]',
+          ],
+        },
+      ]),
       home: element("Hide home feed", "Feeds", [".dom_annotate_multifeed_home", "#mainContent"], at("/"), true),
       following: element(
         "Hide Following feed",
@@ -824,12 +1024,101 @@ export function researchMode(
     ? research
     : undefined;
 }
-export const activeSelectors = (settings: FeedSettings, href: string) =>
-  enabledElements(settings, href).flatMap((value) => value.selectors);
+export function activeSelectors(settings: FeedSettings, href: string): string[] {
+  const elements = enabledElements(settings, href);
+  if (!elements.some((e) => e.parts)) return elements.flatMap((value) => value.selectors);
+  const url = new URL(href);
+  const site = siteFor(url.hostname)!;
+  // A part isn't needed where another switch already hides its whole area.
+  const hiding = new Set(elements.filter((e) => !e.parts).map((e) => e));
+  const covers = (key: string) => {
+    const other = site.elements[key];
+    return Boolean(other && hiding.has(other));
+  };
+  return elements.flatMap((value) =>
+    value.parts
+      ? activeParts(value.parts, url, covers).flatMap((part) =>
+          part.labelled ? [...part.selectors, `${part.labelled.posts}[${SPONSORED_MARK}]`] : part.selectors,
+        )
+      : value.selectors,
+  );
+}
+const activeParts = (parts: FeedPart[], url: URL, covers: (key: string) => boolean) =>
+  parts.filter((part) => (!part.when || part.when(url)) && !part.coveredBy?.some(covers));
+/** The label rules in force on this page (see FeedPart.labelled). */
+export function activeLabelRules(settings: FeedSettings, href: string): LabelRule[] {
+  const elements = enabledElements(settings, href);
+  if (!elements.some((e) => e.parts?.some((p) => p.labelled))) return [];
+  const url = new URL(href);
+  const site = siteFor(url.hostname)!;
+  const hiding = new Set(elements.filter((e) => !e.parts));
+  const covers = (key: string) => Boolean(site.elements[key] && hiding.has(site.elements[key]));
+  return elements.flatMap((e) => (e.parts ? activeParts(e.parts, url, covers).flatMap((p) => (p.labelled ? [p.labelled] : [])) : []));
+}
+/**
+ * Marks the posts whose own ad label says so, and unmarks any that no longer do. Reads only
+ * each post's label (its text, aria-label or aria-labelledby target). Returns how many posts
+ * are marked.
+ */
+// Only what markLabelledPosts touches, so the setup library's Worker (no DOM types) can build
+// this file too. A real document fits.
+interface LabelNode {
+  getAttribute(name: string): string | null;
+  textContent: string | null;
+  ownerDocument: { getElementById(id: string): { textContent: string | null } | null } | null;
+}
+interface PostNode {
+  querySelectorAll(selector: string): Iterable<LabelNode>;
+  hasAttribute(name: string): boolean;
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+}
+export function markLabelledPosts(
+  root: { querySelectorAll(selector: string): Iterable<PostNode> },
+  rules: LabelRule[],
+): number {
+  let marked = 0;
+  for (const rule of rules) {
+    const texts = new Set(rule.texts);
+    for (const post of root.querySelectorAll(rule.posts)) {
+      const ad = [...post.querySelectorAll(rule.labels)].some((label) => {
+        // A label may point at several pieces (aria-labelledby="a b"): any piece can be the label.
+        const ids = label.getAttribute("aria-labelledby")?.split(/\s+/).filter(Boolean);
+        const pieces = ids?.length
+          ? ids.map((id: string) => label.ownerDocument?.getElementById(id)?.textContent ?? "")
+          : [label.getAttribute("aria-label") ?? label.textContent ?? ""];
+        return pieces.some((text: string) => texts.has(text.trim()));
+      });
+      if (ad) {
+        marked++;
+        if (!post.hasAttribute(SPONSORED_MARK)) post.setAttribute(SPONSORED_MARK, "");
+      } else if (post.hasAttribute(SPONSORED_MARK)) post.removeAttribute(SPONSORED_MARK);
+    }
+  }
+  return marked;
+}
 export const buildBlockingCss = (settings: FeedSettings, href: string) =>
-  activeSelectors(settings, href)
-    .map((selector) => `${selector}{display:none!important}`)
-    .join("\n");
+  [
+    ...activeSelectors(settings, href).map((selector) => `${selector}{display:none!important}`),
+    ...enabledElements(settings, href).flatMap((e) => (e.css ? [e.css] : [])),
+  ].join("\n");
+/** The full-screen guard in force on this page, if any (FeedElement.fullscreenGuard). */
+export const activeFullscreenGuard = (settings: FeedSettings, href: string) =>
+  enabledElements(settings, href).find((e) => e.fullscreenGuard)?.fullscreenGuard;
+/** Whether a key or wheel event should be swallowed by the guard (see FeedElement). */
+export function swallowedInFullscreen(
+  guard: FullscreenGuard | undefined,
+  // Only what this needs from the full-screen element, so the setup library's Worker (no DOM
+  // types) can build this file too.
+  fullscreen: { matches(selector: string): boolean; querySelector(selector: string): unknown } | null,
+  event: { type: string; key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; deltaY?: number; editable?: boolean },
+): boolean {
+  if (!guard || !fullscreen) return false;
+  if (!fullscreen.matches(guard.player) && !fullscreen.querySelector(guard.player)) return false;
+  if (event.type === "keydown")
+    return !event.ctrlKey && !event.metaKey && !event.altKey && !event.editable && guard.keys.includes((event.key ?? "").toLowerCase());
+  return event.type === "wheel" && Boolean(guard.wheel) && (event.deltaY ?? 0) > 0;
+}
 /** The site's short-form definition, when its "block entirely" setting is on. */
 export function activeShortForm(
   settings: FeedSettings,
@@ -858,8 +1147,12 @@ export function shortFormBlock(
     return;
   }
   const short = activeShortForm(settings, url.hostname);
-  return short && shortFormPath(short).test(url.pathname)
-    ? short.label
+  if (short) return shortFormPath(short).test(url.pathname) ? short.label : undefined;
+  // Research mode opens a linked video, never the feed itself (Instagram's /reels/).
+  const research = researchMode(settings, url.hostname);
+  const loosened = research?.requires ? siteFor(url.hostname)?.shortForm : undefined;
+  return loosened && shortFormPath(loosened).test(url.pathname) && !research!.videoId(url)
+    ? loosened.label
     : undefined;
 }
 /** Every short-form label, for pages that must recognise one. */
