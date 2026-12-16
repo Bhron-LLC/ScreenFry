@@ -9,6 +9,8 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## 1.0.9
 
+- **Most popular uses research mode.** Shorts, Reels and video feeds are still blocked, but one opened from a link plays (you can't scroll on to the next one), instead of being blocked entirely.
+- **New preset: Bhron mode,** Samir's own setup: feeds hidden, Shorts from links only, a Brainrot break from 6 pm to 3 am, and Fry Time earned by an hour on UWorld or Mehlman Medical.
 - **Fixed: Restart Chrome said Chrome didn't quit.** If another app runs a hidden copy of Chrome in the background (some password and automation tools do), ScreenFry waited for that copy too, then left Chrome closed. It now restarts only the Chrome you use, and erasing ScreenFry on uninstall starts Chrome when needed.
 
 ## 1.0.8

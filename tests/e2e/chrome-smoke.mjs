@@ -260,14 +260,14 @@ try {
     /Websites/.test(await body()) &&
       !/Create.*PIN|sealproof|commitment/i.test(await body()),
   );
-  // A fresh install offers the four presets; "✕ I'll choose my own settings" closes them for
+  // A fresh install offers the five presets; "✕ I'll choose my own settings" closes them for
   // good and says where they are.
   const presetsShown = () =>
     evaluate(controller.session, `document.querySelectorAll('.presets-dialog .preset-card').length`);
-  try { await waitFor(async () => (await presetsShown()) === 4, "presets", 4000); } catch {}
+  try { await waitFor(async () => (await presetsShown()) === 5, "presets", 4000); } catch {}
   check(
     "presets pop up on a fresh install",
-    (await presetsShown()) === 4 &&
+    (await presetsShown()) === 5 &&
       /Most popular[\s\S]*Strict mode[\s\S]*Chill mode[\s\S]*Short-free/.test(await body()) &&
       /Presets are ready-made setups/.test(await body()),
   );
@@ -826,7 +826,7 @@ try {
     await sleep(1500);
     await evaluate(controller.session, `[...document.querySelectorAll('.page-head button')].find(b=>b.textContent.trim()==='Presets').click()`);
     let opened = false;
-    try { opened = await waitFor(async () => (await presetsShown()) === 4, "presets reopened", 4000); } catch {}
+    try { opened = await waitFor(async () => (await presetsShown()) === 5, "presets reopened", 4000); } catch {}
     check("the Presets button opens the presets again", opened);
     await evaluate(controller.session, `[...document.querySelectorAll('.preset-card button')].find(b=>/Chill mode/.test(b.textContent)).click()`);
     try {
