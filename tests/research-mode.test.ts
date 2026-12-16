@@ -126,3 +126,31 @@ describe("Reddit's suggested videos", () => {
     expect(siteFor("reddit.com")?.shadowHosts).toContain("shreddit-player-2");
   });
 });
+
+describe("YouTube's full-screen grid of more videos", () => {
+  it("hides the grid and stops V and scrolling down in full screen, only when switched on", async () => {
+    const { createDefaultState } = await import("@core/defaults");
+    const { activeFullscreenGuard, buildBlockingCss, swallowedInFullscreen } = await import("@feeds/index");
+    const watch = "https://www.youtube.com/watch?v=abc";
+    const feeds = createDefaultState().feedSettings;
+    expect(activeFullscreenGuard(feeds, watch)).toBeUndefined();
+    expect(buildBlockingCss(feeds, watch)).not.toContain("ytp-fullscreen-grid");
+    feeds.sites.youtube.fullscreenGrid = true;
+    const css = buildBlockingCss(feeds, watch);
+    expect(css).toContain(".ytp-fullscreen-grid{display:none!important}");
+    expect(css).toContain("--ytp-grid-peek-height:0px!important");
+    const guard = activeFullscreenGuard(feeds, watch);
+    // A stand-in for the full-screen element, holding YouTube's player.
+    const full = { matches: () => false, querySelector: (s: string) => (s === ".html5-video-player" ? {} : null) } as unknown as Element;
+    expect(swallowedInFullscreen(guard, full, { type: "keydown", key: "v" })).toBe(true);
+    expect(swallowedInFullscreen(guard, full, { type: "keydown", key: "V" })).toBe(true);
+    expect(swallowedInFullscreen(guard, full, { type: "wheel", deltaY: 120 })).toBe(true);
+    // Everything else still reaches YouTube: other keys, shortcuts, typing, scrolling up,
+    // and anything outside full screen.
+    expect(swallowedInFullscreen(guard, full, { type: "keydown", key: "k" })).toBe(false);
+    expect(swallowedInFullscreen(guard, full, { type: "keydown", key: "v", metaKey: true })).toBe(false);
+    expect(swallowedInFullscreen(guard, full, { type: "keydown", key: "v", editable: true })).toBe(false);
+    expect(swallowedInFullscreen(guard, full, { type: "wheel", deltaY: -120 })).toBe(false);
+    expect(swallowedInFullscreen(guard, null, { type: "keydown", key: "v" })).toBe(false);
+  });
+});

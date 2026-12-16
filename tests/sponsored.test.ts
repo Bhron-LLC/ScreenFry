@@ -148,12 +148,12 @@ describe("Facebook's text-only ad label", () => {
     const ad = new FakeElement("post", {}, "", [label("a")]);
     const ordinary = new FakeElement("post", {}, "", [label("t")]);
     const page = new FakeElement("body", {}, "", [ad, ordinary]);
-    expect(markLabelledPosts(page as unknown as ParentNode, [rule])).toBe(1);
+    expect(markLabelledPosts(page as never, [rule])).toBe(1);
     expect(ad.hasAttribute(SPONSORED_MARK)).toBe(true);
     expect(ordinary.hasAttribute(SPONSORED_MARK)).toBe(false);
     // A post that stops being an ad (Facebook reuses post slots) is shown again.
     doc.ids.set("a", new FakeElement("span", {}, "an hour ago"));
-    markLabelledPosts(page as unknown as ParentNode, [rule]);
+    markLabelledPosts(page as never, [rule]);
     expect(ad.hasAttribute(SPONSORED_MARK)).toBe(false);
     // Turned off, or the home feed hidden anyway: no label reading at all.
     feeds.sites.facebook.sponsored = false;

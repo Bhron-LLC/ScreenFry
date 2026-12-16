@@ -24,6 +24,21 @@ export interface FeedElement {
    * ad hiding inside it).
    */
   parts?: FeedPart[];
+  /** More CSS than hiding (for example a layout variable), added while the switch is on. */
+  css?: string;
+  /**
+   * Keys and scrolling the content script swallows while this website's player is full
+   * screen, so they can't open what the switch hides (YouTube's grid of more videos).
+   */
+  fullscreenGuard?: FullscreenGuard;
+}
+export interface FullscreenGuard {
+  /** The player; the guard works only while it (or what holds it) is full screen. */
+  player: string;
+  /** Unmodified keys to swallow, lowercase (`event.key`). */
+  keys: string[];
+  /** Also swallow scrolling down. */
+  wheel?: boolean;
 }
 export interface FeedPart {
   selectors: string[];
@@ -260,6 +275,19 @@ export const siteDefinitions: SiteDefinition[] = [
         ".ytp-ce-element",
         ".ytp-fullscreen-grid-main-content",
       ]),
+      // Full screen, V (or scrolling down) opens a grid of more videos over the player, and
+      // its strip peeks in at the bottom. Opening it also hides the controls and captions,
+      // so the keys are stopped rather than the grid only hidden (Samir's request).
+      fullscreenGrid: {
+        ...element("Hide recommendations in full screen", "Video page", [
+          ".ytp-fullscreen-grid",
+          ".ytp-fullscreen-grid-expand-button",
+          ".ytp-fullscreen-grid-hover-overlay",
+        ]),
+        note: "In full screen, V and scrolling down no longer bring up YouTube's grid of more videos.",
+        css: ".html5-video-player{--ytp-grid-peek-height:0px!important}",
+        fullscreenGuard: { player: ".html5-video-player", keys: ["v"], wheel: true },
+      },
       shorts: element(
         "Block Shorts entirely",
         "Short-form video",
@@ -1032,7 +1060,23 @@ export function activeLabelRules(settings: FeedSettings, href: string): LabelRul
  * each post's label (its text, aria-label or aria-labelledby target). Returns how many posts
  * are marked.
  */
-export function markLabelledPosts(root: ParentNode, rules: LabelRule[]): number {
+// Only what markLabelledPosts touches, so the setup library's Worker (no DOM types) can build
+// this file too. A real document fits.
+interface LabelNode {
+  getAttribute(name: string): string | null;
+  textContent: string | null;
+  ownerDocument: { getElementById(id: string): { textContent: string | null } | null } | null;
+}
+interface PostNode {
+  querySelectorAll(selector: string): Iterable<LabelNode>;
+  hasAttribute(name: string): boolean;
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+}
+export function markLabelledPosts(
+  root: { querySelectorAll(selector: string): Iterable<PostNode> },
+  rules: LabelRule[],
+): number {
   let marked = 0;
   for (const rule of rules) {
     const texts = new Set(rule.texts);
@@ -1041,9 +1085,9 @@ export function markLabelledPosts(root: ParentNode, rules: LabelRule[]): number 
         // A label may point at several pieces (aria-labelledby="a b"): any piece can be the label.
         const ids = label.getAttribute("aria-labelledby")?.split(/\s+/).filter(Boolean);
         const pieces = ids?.length
-          ? ids.map((id) => label.ownerDocument.getElementById(id)?.textContent ?? "")
+          ? ids.map((id: string) => label.ownerDocument?.getElementById(id)?.textContent ?? "")
           : [label.getAttribute("aria-label") ?? label.textContent ?? ""];
-        return pieces.some((text) => texts.has(text.trim()));
+        return pieces.some((text: string) => texts.has(text.trim()));
       });
       if (ad) {
         marked++;
@@ -1054,9 +1098,27 @@ export function markLabelledPosts(root: ParentNode, rules: LabelRule[]): number 
   return marked;
 }
 export const buildBlockingCss = (settings: FeedSettings, href: string) =>
-  activeSelectors(settings, href)
-    .map((selector) => `${selector}{display:none!important}`)
-    .join("\n");
+  [
+    ...activeSelectors(settings, href).map((selector) => `${selector}{display:none!important}`),
+    ...enabledElements(settings, href).flatMap((e) => (e.css ? [e.css] : [])),
+  ].join("\n");
+/** The full-screen guard in force on this page, if any (FeedElement.fullscreenGuard). */
+export const activeFullscreenGuard = (settings: FeedSettings, href: string) =>
+  enabledElements(settings, href).find((e) => e.fullscreenGuard)?.fullscreenGuard;
+/** Whether a key or wheel event should be swallowed by the guard (see FeedElement). */
+export function swallowedInFullscreen(
+  guard: FullscreenGuard | undefined,
+  // Only what this needs from the full-screen element, so the setup library's Worker (no DOM
+  // types) can build this file too.
+  fullscreen: { matches(selector: string): boolean; querySelector(selector: string): unknown } | null,
+  event: { type: string; key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; deltaY?: number; editable?: boolean },
+): boolean {
+  if (!guard || !fullscreen) return false;
+  if (!fullscreen.matches(guard.player) && !fullscreen.querySelector(guard.player)) return false;
+  if (event.type === "keydown")
+    return !event.ctrlKey && !event.metaKey && !event.altKey && !event.editable && guard.keys.includes((event.key ?? "").toLowerCase());
+  return event.type === "wheel" && Boolean(guard.wheel) && (event.deltaY ?? 0) > 0;
+}
 /** The site's short-form definition, when its "block entirely" setting is on. */
 export function activeShortForm(
   settings: FeedSettings,

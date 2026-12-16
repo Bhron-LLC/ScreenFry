@@ -5,10 +5,12 @@
  */
 import { migrateState } from "@core/defaults";
 import {
+  activeFullscreenGuard,
   activeLabelRules,
   activeShortForm,
   buildBlockingCss,
   markLabelledPosts,
+  swallowedInFullscreen,
   enabledElements,
   researchMode,
   shortFormBlock,
@@ -299,6 +301,7 @@ function evaluate() {
   blockedScreen.hide();
   markXTab();
   applyCss(buildBlockingCss(feeds()!, location.href));
+  setFullscreenGuard(activeFullscreenGuard(feeds()!, location.href));
   // Hide sponsored posts known only by their label; runs with every batched evaluation, so
   // posts Facebook fills in later are checked as they arrive.
   if (document.body) markLabelledPosts(document.body, activeLabelRules(feeds()!, location.href));
@@ -610,6 +613,36 @@ function syncScrollGuards() {
       });
     else window.removeEventListener(event, guardScroll, true);
   }
+}
+/**
+ * YouTube's full screen: V and scrolling down open a grid of more videos (and hide the
+ * controls while it's open). With "Hide recommendations in full screen" on, those are
+ * swallowed before YouTube sees them; every other key and all scrolling up still work.
+ */
+let fullscreenGuard: ReturnType<typeof activeFullscreenGuard>;
+let fullscreenGuardInstalled = false;
+function guardFullscreen(event: Event) {
+  const target = event.target as HTMLElement | null;
+  const key = event as KeyboardEvent;
+  const swallow = swallowedInFullscreen(fullscreenGuard, document.fullscreenElement, {
+    type: event.type,
+    key: key.key,
+    ctrlKey: key.ctrlKey,
+    metaKey: key.metaKey,
+    altKey: key.altKey,
+    deltaY: (event as WheelEvent).deltaY,
+    editable: Boolean(target?.isContentEditable || (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))),
+  });
+  if (!swallow) return;
+  event.stopImmediatePropagation();
+  event.preventDefault();
+}
+function setFullscreenGuard(guard: typeof fullscreenGuard) {
+  fullscreenGuard = guard;
+  if (!guard || fullscreenGuardInstalled) return;
+  fullscreenGuardInstalled = true;
+  for (const type of ["keydown", "wheel"])
+    window.addEventListener(type, guardFullscreen, { capture: true, passive: false });
 }
 function startPageWatchers() {
   // CSS already applies to new elements. Only supported social sites need DOM checks
