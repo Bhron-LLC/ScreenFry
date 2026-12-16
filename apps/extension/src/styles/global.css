@@ -729,7 +729,7 @@ select:focus {
   background: transparent;
 }
 
-/* Presets: four ready-made setups, offered on a fresh install and from Websites → Presets. */
+/* Presets: five ready-made setups, offered on a fresh install and from Websites → Presets. */
 .presets-dialog {
   box-sizing: border-box;
   width: min(100%, 760px);
@@ -745,6 +745,8 @@ select:focus {
 .presets-dialog h2 { margin: 0 0 6px; font-size: 22px; }
 .presets-dialog > p { margin: 0 0 18px; }
 .presets-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Bhron mode, after the four, runs the full width. */
+.presets-grid .preset-card:nth-child(5) { grid-column: 1 / -1; }
 .preset-card {
   display: flex;
   flex-direction: column;

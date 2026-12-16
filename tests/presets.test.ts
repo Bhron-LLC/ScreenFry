@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as actions from "@core/actions";
 import { MemoryStateStore } from "@core/store";
 import { createDefaultState, migrateState } from "@core/defaults";
-import { encodeShareCode } from "@core/share";
+import { decodeShareCode, encodeShareCode } from "@core/share";
 import { applyPreset, PRESET_NEEDS_EMPTY_LOADOUT, PRESETS, presetById } from "@core/presets";
 import { evaluatePolicy } from "@policy/index";
 import { siteDefinitions } from "@feeds/index";
@@ -19,18 +19,23 @@ async function apply(id: string): Promise<AppState> {
   return (r as { data: AppState }).data;
 }
 
+const SAMIR_SAFARI =
+  "SF2-zjZNLb9swDMe_isCzMOSBtoNvK7DustMOA4qgB8WiHcGSaOjRpCjy3Uu_nSGHHSyTFPXjn7T8CWcoDgd4Dsr4QAnkTm53T3K7-b6RW37gg3LKRxTGx6TqoJwIqLVJ4iJiPnKsbIQ1vkFtPMjPKR-KLR-eMqB4kDBnFXsJA6SPz-R-4wLF7vr2JgF7YT9V8IKrkRf5TMHqbyU5kI8MX_t3ZF5GoSA3ci8Pe_kgn5h7g3R4sk55x7JKZRf0vfh_l2DtFRSrScCJHPbTKoNpkyEf-SBDHXqtBp8t3kX0osrWDuavYLSIJwopjq-XQO43j3Hyn3NK3MYNeojBzVxHBYmCwa422nGdgdBPHioKr5RFRdbS2fhapMDKOiPmusY4iG0DOpOdwEtrKeCo4t1opBdEvVhr_PTFBy0ttdmq0EkfNrglPnVUAdbXZkj2lFj2TTXOSqZJ1NwTHXmx-LdTsQwadR-IUyeof5QlZZ_-IS-c0bfmfSlaqRKPNJTtWp1naupT-qOMFU6FBlNrOXEE1MrNNFj_Bz0Crtcv";
+
 describe("presets", () => {
-  it("are the four Samir asked for", () => {
-    expect(PRESETS.map((p) => p.name)).toEqual(["Most popular", "Strict mode", "Chill mode", "Short-free"]);
+  it("are the four Samir asked for, then his own Bhron mode", () => {
+    expect(PRESETS.map((p) => p.name)).toEqual(["Most popular", "Strict mode", "Chill mode", "Short-free", "Bhron mode"]);
   });
 
-  it("Most popular hides every feed and Short, with 30 minutes of Fry Time from 6 pm to midnight", async () => {
+  it("Most popular hides every feed and Short in research mode, with 30 minutes of Fry Time from 6 pm to midnight", async () => {
     const state = await apply("popular");
     for (const site of siteDefinitions) {
       const on = state.feedSettings.sites[site.site];
       for (const [key, element] of Object.entries(site.elements))
         if (element.group === "Feeds" && !element.requires) expect(on[key], `${site.site}.${key}`).toBe(true);
       if (site.shortForm) expect(on[site.shortForm.setting], site.site).toBe(true);
+      // Research mode, not complete blocking: a Short opened from a link still plays.
+      if (site.research) expect(on[site.research.setting], `${site.site} research`).toBe(true);
     }
     expect(state.windows).toHaveLength(1);
     const [w] = state.windows;
@@ -60,6 +65,23 @@ describe("presets", () => {
     expect(state.rules.filter((r) => r.id !== "tiktok").every((r) => !r.blocked)).toBe(true);
     // Ordinary feeds stay as they were.
     expect(state.feedSettings.sites.youtube.home).toBe(false);
+  });
+
+  it("Bhron mode is Samir's Safari setup, switch for switch", async () => {
+    // His Safari loadout's share code (from his SFM1 loadout code, Dec 16 2026).
+    const samir = (await decodeShareCode(SAMIR_SAFARI)) as Record<string, unknown>;
+    const state = await apply("bhron");
+    const mine = (await decodeShareCode(await encodeShareCode({
+      rules: state.rules, windows: state.windows, earnGoals: state.earnGoals,
+      feedSettings: state.feedSettings, warningsEnabled: state.warningsEnabled,
+    }))) as Record<string, unknown>;
+    expect(mine.feedSettings).toEqual(samir.feedSettings);
+    expect(mine.rules).toEqual(samir.rules);
+    // Ids are made fresh on apply; the order websites are listed in doesn't matter.
+    const plain = (items: unknown) =>
+      (items as Record<string, unknown>[]).map(({ id: _, domains, ...rest }) => ({ ...rest, domains: [...((domains as string[] | undefined) ?? [])].sort() }));
+    expect(plain(mine.windows)).toEqual(plain(samir.windows));
+    expect(plain(mine.earnGoals)).toEqual(plain(samir.earnGoals));
   });
 
   it("the Mac app lists the same presets, with the same words", () => {
