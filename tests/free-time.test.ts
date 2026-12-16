@@ -100,7 +100,10 @@ describe("free-time windows", () => {
     const s = feedBlocked();
     expect(buildBlockingCss(effectiveFeedSettings(s, home, before), home)).not.toBe("");
     expect(evaluatePolicy(s, shorts, before).reasons).toContain("short-form");
-    expect(buildBlockingCss(effectiveFeedSettings(s, home, during), home)).toBe("");
+    // Fry Time pauses the feed switches; only Hide sponsored posts and ads stays on.
+    const paused = buildBlockingCss(effectiveFeedSettings(s, home, during), home);
+    expect(paused).not.toContain('ytd-browse[page-subtype="home"]');
+    expect(paused).toContain("ytd-ad-slot-renderer");
     const inside = evaluatePolicy(s, shorts, during);
     expect(inside.status).toBe("allowed");
     expect(inside.freeTime).toEqual({

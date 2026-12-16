@@ -62,6 +62,21 @@ Who spent the most time on their Earn goal websites (learning apps, reading, exe
 - [ ] Needs accounts or device keys to stop easy cheating: Sign in with Apple or an anonymous key pair per install. Accept that a browser extension can't fully stop faked numbers; keep it friendly (friends' boards, weekly resets).
 - [ ] Same backend as the library (Cloudflare Workers + D1, `services/library`), and the same anonymous install keys. UI: a board on the Earn page; the Mac app could show your rank in the menu.
 
+## Hide sponsored posts and ads (beta)
+
+Samir's request: hide sponsored and promoted posts in feeds, search and recommendations whether or not any other switch is on. It's the **Hide sponsored posts and ads** switch, first on every website's page (group "Ads"), built with `sponsoredElement` in `packages/feed-blockers`.
+
+- [x] On unless turned off, also for existing installs (a switch saved settings never had takes its default, `migrateState`). Share codes list it only when it's off (`x` in the payload).
+- [x] Fry Time leaves it on (`keptInFryTime`), and it doesn't count as a filter Fry Time can pause (`fryTimeHasEffect`).
+- [x] Selectors by page area (`parts`), skipped where another switch already hides the area (`coveredBy`, such as YouTube's home grid when its home feed is hidden).
+- [x] Matched by the websites' own ad elements and attributes. The one exception, Samir's choice: Facebook marks ads only with a hidden "Ad" label, so its rule reads just that label per post (`FeedPart.labelled`, `markLabelledPosts`) and marks the post. PRIVACY.md and the Chrome listing say so.
+- [x] Tested live in Samir's Safari (December 15, 2026), applying the branch's rules to real pages:
+  - YouTube home: 10 of 10 ads hidden (plus YouTube's own Premium banner); search: 9 of 9; watch page: the sponsored item beside the video.
+  - Reddit home 3/3, Popular 5/5, a subreddit 8/8, a post page (the ad among comments, and the sidebar ad); search showed none.
+  - X home: 7 of 7 promoted posts, no false matches among 36 posts (13 ordinary video posts left alone); the sidebar's promoted trend is now covered too. X search showed no promoted posts to test.
+- [x] Facebook: reads each post's hidden labels (any `aria-labelledby` piece, or an `aria-label`) and hides the post when one says "Ad" or "Sponsored". The label shape was seen live once (an "Ad" post among timestamped ones); a second session had no ads in 50 posts to confirm against, and Facebook changes the post layout between loads, so re-check when an ad shows.
+- [ ] Instagram, TikTok, LinkedIn, Quora: not tested yet (the Mac's screen locked).
+
 ## Working on this branch
 
 - Start each session with `git fetch && git merge origin/main` so bug fixes from `main` are here.

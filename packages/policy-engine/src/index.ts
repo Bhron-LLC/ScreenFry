@@ -209,7 +209,11 @@ export function fryTimeHasEffect(state: AppState, url: string, now: number): boo
     return false;
   }
   const site = siteFor(host);
-  if (!site || !Object.values(state.feedSettings.sites[site.site] ?? {}).some(Boolean)) return false;
+  // Switches Fry Time leaves on (Hide sponsored posts and ads) don't count: it can't pause them.
+  const pausable = Object.entries(state.feedSettings.sites[site?.site ?? "youtube"] ?? {}).filter(
+    ([key]) => !site?.elements[key]?.keptInFryTime,
+  );
+  if (!site || !pausable.some(([, on]) => on)) return false;
   const blocked =
     matchingRules(state, url).some((r) => evaluateRule(state, r, now).status === "blocked") ||
     outsideWindow(state, url, now) ||
@@ -343,7 +347,8 @@ export function effectiveFeedSettings(
   if (!site || !activeFreeTime(state, url, now)) return state.feedSettings;
   const feeds = structuredClone(state.feedSettings);
   for (const key of Object.keys(feeds.sites[site.site] ?? {}))
-    feeds.sites[site.site][key] = false;
+    // Fry Time pauses the feed switches, but sponsored posts stay hidden.
+    if (!site.elements[key]?.keptInFryTime) feeds.sites[site.site][key] = false;
   return feeds;
 }
 function decisionAt(

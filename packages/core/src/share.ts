@@ -41,6 +41,7 @@ const DAMAGED = "This share code is incomplete or damaged. Ask for it again.";
  *   for a Fry Time reward: times a day (0 = no limit), Fry minutes (number, per website, or a
  *   list for the 1st, 2nd… time)]
  * - f: feed blockers that are on, by site id: "home shorts"
+ * - x: switches that start on (Hide sponsored posts and ads) but are off, by site id: "sponsored"
  * - g: 0 when feed blocking is off everywhere; n: 0 when time-limit warnings are off
  */
 interface Payload {
@@ -48,6 +49,7 @@ interface Payload {
   w?: [string, number, number, number, number, string, (number | Record<string, number>)?, 1?][];
   e?: [string, number, string, string, (0 | 1)?, number?, (number | number[] | Record<string, number>)?][];
   f?: Record<string, string>;
+  x?: Record<string, string>;
   g?: 0;
   n?: 0;
 }
@@ -121,8 +123,12 @@ function pack(settings: Shareable): Payload {
     (p.e ??= []).push(entry);
   }
   for (const [site, elements] of Object.entries(settings.feedSettings.sites)) {
-    const on = Object.keys(elements).filter((k) => elements[k] === true);
+    const defaults = feedDefaults.sites[site as keyof FeedSettings["sites"]] ?? {};
+    const on = Object.keys(elements).filter((k) => elements[k] === true && defaults[k] !== true);
     if (on.length) (p.f ??= {})[site] = on.join(" ");
+    // Switches that start on (Hide sponsored posts and ads) are written only when off.
+    const off = Object.keys(elements).filter((k) => elements[k] === false && defaults[k] === true);
+    if (off.length) (p.x ??= {})[site] = off.join(" ");
   }
   if (settings.feedSettings.globalEnabled === false) p.g = 0;
   if (settings.warningsEnabled === false) p.n = 0;
@@ -200,6 +206,10 @@ function unpack(p: Payload): SettingsExport {
     for (const key of String(keys).split(" "))
       if (feedSettings.sites[site as keyof FeedSettings["sites"]]?.[key] === false)
         feedSettings.sites[site as keyof FeedSettings["sites"]][key] = true;
+  for (const [site, keys] of Object.entries(p.x ?? {}))
+    for (const key of String(keys).split(" "))
+      if (feedSettings.sites[site as keyof FeedSettings["sites"]]?.[key] === true)
+        feedSettings.sites[site as keyof FeedSettings["sites"]][key] = false;
   return {
     format: "screenfry-settings-v1",
     exportedAt: new Date(0).toISOString(),

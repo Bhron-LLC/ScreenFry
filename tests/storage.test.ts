@@ -142,11 +142,12 @@ describe("storage and schema migration", () => {
     ]);
     expect(state.settingsPassword).toBeUndefined();
     expect(state.windows).toEqual([]);
+    // Every feed switch starts off except Hide sponsored posts and ads.
     expect(
-      Object.values(state.feedSettings.sites)
-        .flatMap(Object.values)
-        .some(Boolean),
-    ).toBe(false);
+      Object.values(state.feedSettings.sites).flatMap((site) =>
+        Object.entries(site).filter(([, on]) => on).map(([key]) => key),
+      ),
+    ).toEqual(Array(8).fill("sponsored"));
   });
   it("falls back for missing or corrupt storage and recovers after a failed write", async () => {
     expect(migrateState(undefined)).toEqual(createDefaultState());

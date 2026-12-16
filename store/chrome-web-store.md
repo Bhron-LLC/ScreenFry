@@ -23,7 +23,7 @@ Fill these into the [developer dashboard](https://chrome.google.com/webstore/dev
 > • An optional setup library: find setups other people have published, like "YouTube for studying", preview what one changes, and put it in a loadout. Or publish your own.
 > • An optional password protects your settings from impulsive changes. It never grants extra time.
 >
-> Everything stays in your browser: no account, no analytics, and no record of the websites you visit. The setup library is the only part that goes online, and only after you turn it on: it receives your searches and the setups you choose to publish, never your usage or history. Every control starts off, so nothing changes until you choose.
+> Everything stays in your browser: no account, no analytics, and no record of the websites you visit. The setup library is the only part that goes online, and only after you turn it on: it receives your searches and the setups you choose to publish, never your usage or history. Every control starts off except hiding sponsored posts and ads, so nothing else changes until you choose.
 >
 > On a Mac, the ScreenFry app adds Safari, keeps your setups for every browser and updates everything together.
 
@@ -45,7 +45,7 @@ Fill these into the [developer dashboard](https://chrome.google.com/webstore/dev
 | `alarms` | Resets limits at midnight and starts and ends windows on time. |
 | `declarativeNetRequestWithHostAccess` | Blocks a website's pages, or its Shorts and Reels pages, when its limit or window says so. |
 | `nativeMessaging` | Talks to the optional ScreenFry Mac app on the same computer (connection status, saving setups to its loadouts, reset requests). Nothing leaves the computer. |
-| Host access (`<all_urls>`) | Hides feeds on the supported websites, and applies limits, windows and goals to other websites you add by name. Page text, messages and form fields are never read. |
+| Host access (`<all_urls>`) | Hides feeds on the supported websites, and applies limits, windows and goals to other websites you add by name. Page text, messages and form fields are never read, except the small "Ad" label on Facebook posts, checked to hide sponsored posts and never stored or sent. |
 | Remote code | None. All code ships in the package. Setups from the optional library are settings data (a share code), checked like a pasted code, never code. |
 
 **Data usage:** ScreenFry collects nothing automatically. The only data that leaves the browser is what someone chooses to send through the optional setup library (off until turned on in Share → Library):

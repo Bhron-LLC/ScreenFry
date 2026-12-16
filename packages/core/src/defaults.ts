@@ -24,7 +24,8 @@ export const feedDefaults: FeedSettings = {
   sites: Object.fromEntries(
     siteDefinitions.map((site) => [
       site.site,
-      Object.fromEntries(Object.keys(site.elements).map((key) => [key, false])),
+      // Off unless a switch says otherwise (Hide sponsored posts and ads starts on).
+      Object.fromEntries(Object.entries(site.elements).map(([key, e]) => [key, e.defaultOn === true])),
     ]),
   ) as FeedSettings["sites"],
 };
@@ -299,11 +300,15 @@ export function migrateState(
       "TikTok’s old Block videos control is now Block TikTok in Essentials. You can change it there.";
   }
   for (const site of Object.keys(feedDefaults.sites) as FeedSite[]) {
-    for (const key of Object.keys(feedDefaults.sites[site]))
+    for (const key of Object.keys(feedDefaults.sites[site])) {
+      const value = feeds?.sites?.[site]?.[key];
+      const renamed = feeds?.sites?.[site]?.[RENAMED_FEED_KEYS[`${site}.${key}`] ?? ""];
+      // A switch the saved settings never had (one added since) takes its default, so
+      // Hide sponsored posts and ads comes on for people who already use ScreenFry.
+      const unknown = value === undefined && renamed === undefined;
       state.feedSettings.sites[site][key] =
-        !masterOff &&
-        (feeds?.sites?.[site]?.[key] === true ||
-          feeds?.sites?.[site]?.[RENAMED_FEED_KEYS[`${site}.${key}`] ?? ""] === true);
+        !masterOff && (value === true || renamed === true || (unknown && feedDefaults.sites[site][key]));
+    }
   }
   if (object(raw.protection)) {
     const p = raw.protection;
