@@ -51,7 +51,8 @@ function hideFeedsAndShorts(feedSettings: ReturnType<typeof base>["feedSettings"
  * by website; everything else stays as on a fresh install.
  */
 const BHRON_SWITCHES: Partial<Record<string, string[]>> = {
-  youtube: ["home", "subscriptions", "recommendations", "endscreen", "shorts", "shortsFromLinks", "shortsButton", "subscriptionsButton"],
+  // fullscreenGrid (Hide recommendations in full screen) is a beta switch: ignored until it ships.
+  youtube: ["home", "subscriptions", "recommendations", "endscreen", "fullscreenGrid", "shorts", "shortsFromLinks", "shortsButton", "subscriptionsButton"],
   instagram: ["home", "stories", "reels", "reelsFromLinks"],
   x: ["forYou", "following", "trending", "suggestions", "premium", "exploreButton", "videoFeed", "videoFeedFromLinks"],
   reddit: ["home", "popular", "subreddits", "sidebar"],
@@ -155,7 +156,11 @@ export const PRESETS: Preset[] = [
     settings() {
       const setup = base();
       for (const [site, keys] of Object.entries(BHRON_SWITCHES))
-        for (const key of keys ?? []) setup.feedSettings.sites[site as keyof typeof setup.feedSettings.sites][key] = true;
+        for (const key of keys ?? []) {
+          const on = setup.feedSettings.sites[site as keyof typeof setup.feedSettings.sites];
+          // Only switches this version has.
+          if (key in on) on[key] = true;
+        }
       const domainsOf = (ids: string[]) => setup.rules.filter((r) => ids.includes(r.id)).flatMap((r) => r.domains);
       setup.windows = [
         {
