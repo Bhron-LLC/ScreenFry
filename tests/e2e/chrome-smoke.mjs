@@ -825,6 +825,22 @@ try {
     await cdp("Target.closeTarget", { targetId: reddit.id });
   }
   {
+    // X's December 2026 layout: replies and feed posts are list rows; only an ad has an element
+    // (its "Ad" label) whose id ends in "-promoted", though every post's aria-labelledby names one.
+    const post = (n, ad) =>
+      `<li data-index="${n}"><div><div role="article" id="p${n}" aria-labelledby="_R_${n}_-promoted _R_${n}_-author" data-href="/a/status/${n}"><article role="none"><a href="/a">Author</a>${ad ? `<a id="_R_${n}_-promoted" href="/a">Ad</a>` : ""}<div>Post ${n}</div></article></div></div></li>`;
+    const x = await open("https://x.com/NASA/status/1");
+    await evaluate(x.session, `document.body.insertAdjacentHTML('beforeend', '<ul>${post(1, false)}${post(2, true)}${post(3, false)}</ul>')`);
+    const shown = () =>
+      evaluate(x.session, `[1,2,3].map((n) => getComputedStyle(document.querySelector('li[data-index="' + n + '"]')).display !== 'none')`);
+    let ok = false;
+    try {
+      ok = await waitFor(async () => JSON.stringify(await shown()) === "[true,false,true]", "x ad reply hidden", 4000);
+    } catch {}
+    check("x ads in replies are hidden on X's new layout, other replies stay", ok, JSON.stringify(await shown()));
+    await cdp("Target.closeTarget", { targetId: x.id });
+  }
+  {
     // A site that restarts a video the moment it is paused (Explore pages do) must not keep
     // ScreenFry and the page answering each other without end.
     let controls = (await getState()).feedSettings;

@@ -476,6 +476,12 @@ export const siteDefinitions: SiteDefinition[] = [
         {
           selectors: ['div[data-testid="cellInnerDiv"]:has(> div > div > [data-testid="placementTracking"])'],
         },
+        // X's December 2026 layout: a promoted post's "Ad" label is the only element whose id
+        // ends in "-promoted" (every post points at that id, but only ads have it). In feeds,
+        // replies and search alike, so the post's whole list row goes.
+        {
+          selectors: ['li:has([role="article"] [id$="-promoted"])', '[role="article"]:has([id$="-promoted"])'],
+        },
         // Promoted trends in the sidebar's "What's happening": their link says src=promoted_trend.
         {
           selectors: [
