@@ -4,7 +4,8 @@ name: Release
 # drag-to-Applications disk image, and publishes a GitHub Release with the update feed.
 # Optional secrets switch on the later steps (docs/DISTRIBUTION.md):
 #   DEVELOPER_ID_P12, DEVELOPER_ID_P12_PASSWORD, APPLE_TEAM_ID  -> Developer ID signing
-#   APPLE_ID, APPLE_APP_PASSWORD (with APPLE_TEAM_ID)          -> notarization
+#   APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER_ID        -> notarization (App Store Connect API key)
+#     (older: APPLE_ID, APPLE_APP_PASSWORD with APPLE_TEAM_ID, used only when there's no API key)
 #   SPARKLE_PRIVATE_KEY                                         -> signed in-app updates
 # Without them the release is a test build: ad-hoc signed, with updates off.
 #
@@ -58,7 +59,8 @@ jobs:
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HAS_DEVELOPER_ID: ${{ secrets.DEVELOPER_ID_P12 != '' }}
-      HAS_NOTARY: ${{ secrets.APPLE_APP_PASSWORD != '' }}
+      HAS_NOTARY_KEY: ${{ secrets.APPLE_API_KEY != '' }}
+      HAS_NOTARY: ${{ secrets.APPLE_API_KEY != '' || secrets.APPLE_APP_PASSWORD != '' }}
       HAS_SPARKLE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY != '' }}
       CHANNEL: ${{ inputs.channel || 'main' }}
       BETA: ${{ inputs.beta }}
@@ -180,9 +182,18 @@ jobs:
 
       - name: Notarize
         if: env.HAS_DEVELOPER_ID == 'true' && env.HAS_NOTARY == 'true'
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: |
           DMG="${{ steps.version.outputs.dmg }}"
-          AUTH=(--apple-id "${{ secrets.APPLE_ID }}" --team-id "${{ secrets.APPLE_TEAM_ID }}" --password "${{ secrets.APPLE_APP_PASSWORD }}")
+          if [ "$HAS_NOTARY_KEY" = "true" ]; then
+            # App Store Connect API key (.p8 contents in APPLE_API_KEY). Not tied to anyone's Apple ID password.
+            KEY="$RUNNER_TEMP/notary-key.p8"
+            printf '%s\n' "$APPLE_API_KEY" > "$KEY"
+            AUTH=(--key "$KEY" --key-id "${{ secrets.APPLE_API_KEY_ID }}" --issuer "${{ secrets.APPLE_API_ISSUER_ID }}")
+          else
+            AUTH=(--apple-id "${{ secrets.APPLE_ID }}" --team-id "${{ secrets.APPLE_TEAM_ID }}" --password "${{ secrets.APPLE_APP_PASSWORD }}")
+          fi
           # Stream Apple's progress (and the submission ID) as it happens.
           xcrun notarytool submit "$DMG" "${AUTH[@]}" --wait --timeout 2h 2>&1 | tee "$RUNNER_TEMP/notary.log" || true
           OUT=$(cat "$RUNNER_TEMP/notary.log")
