@@ -103,7 +103,7 @@ With an Apple Developer Program membership, create a **Developer ID Application*
 
 ## Chrome Web Store
 
-The [Web Store listing](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe) gives one-click Chrome installs and automatic updates, at whatever version was last uploaded there. The Mac app accepts check-ins from that copy as well as its folder's copy. Later, the app's Chrome card could link to the listing instead of the folder. Store-installed copies skip the folder reload check (`installType` isn't `development`).
+The [Web Store listing](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe) gives one-click Chrome installs and automatic updates, at whatever version was last uploaded there. The Mac app accepts check-ins from that copy as well as its folder's copy. Later, the app's Chrome card could link to the listing instead of the folder. Store-installed copies skip the folder reload check and the pages' stale-background heal (both need `installType` `development`, `isUnpackedChrome`), leaving updates to Chrome.
 
 ## Verifying signing before shipping
 
