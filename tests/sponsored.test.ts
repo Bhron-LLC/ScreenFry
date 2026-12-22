@@ -40,12 +40,18 @@ describe("Hide sponsored posts and ads", () => {
     expect(migrateState(structuredClone(upgraded)).feedSettings.sites.youtube.sponsored).toBe(false);
   });
 
-  it("hides YouTube's ad cards in the home grid, search and beside the player", () => {
+  it("hides YouTube's ad cards in the home grid and search, never on a video's page", () => {
     const feeds = createDefaultState().feedSettings;
     expect(buildBlockingCss(feeds, home)).toContain(adCell);
     expect(buildBlockingCss(feeds, search)).toContain("ytd-search-pyv-renderer");
     expect(buildBlockingCss(feeds, home)).not.toContain("ytd-search-pyv-renderer");
-    expect(buildBlockingCss(feeds, watch)).toContain("#player-ads");
+    expect(buildBlockingCss(feeds, "https://www.youtube.com/feed/subscriptions")).toContain("ytd-ad-slot-renderer");
+    // Hiding ad boxes beside a player can bring up YouTube's ad blocker message, so nothing there,
+    // with "Hide banner ads" on too.
+    feeds.sites.youtube.ads = true;
+    for (const page of [watch, "https://www.youtube.com/live/abc", "https://www.youtube.com/shorts/abc", "https://www.youtube.com/embed/abc"])
+      expect(buildBlockingCss(feeds, page)).toBe("");
+    feeds.sites.youtube.ads = false;
     // Turned off: nothing at all.
     feeds.sites.youtube.sponsored = false;
     expect(buildBlockingCss(feeds, home)).toBe("");

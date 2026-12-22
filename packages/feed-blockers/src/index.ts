@@ -120,6 +120,8 @@ const at =
   (...paths: string[]) =>
   (url: URL) =>
     paths.includes(path(url));
+/** YouTube pages without a video player: feeds, search, channels. */
+const awayFromPlayer = (url: URL) => !/^\/(watch|live|shorts|embed|clip)(\/|$)/.test(url.pathname);
 const element = (
   label: string,
   group: string,
@@ -208,17 +210,8 @@ export const siteDefinitions: SiteDefinition[] = [
           ],
           when: at("/results"),
         },
-        // Beside and under the player (the player's own ads are YouTube's to play).
-        {
-          selectors: [
-            "#player-ads",
-            "ytd-companion-slot-renderer",
-            "ytd-action-companion-ad-renderer",
-            'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]',
-          ],
-          when: at("/watch"),
-        },
-        // Anywhere else YouTube places an ad slot, and the mobile site.
+        // Other feeds, and the mobile site. Never on a page with a player: hiding ad boxes
+        // there can bring up YouTube's "ad blockers aren't allowed" message (Samir's report).
         {
           selectors: [
             "ytd-ad-slot-renderer",
@@ -227,9 +220,9 @@ export const siteDefinitions: SiteDefinition[] = [
             "ytd-display-ad-renderer",
             "ytm-rich-item-renderer:has(ad-slot-renderer)",
             "ytm-promoted-sparkles-web-renderer",
-            "ytm-companion-ad-renderer",
             "ad-slot-renderer",
           ],
+          when: awayFromPlayer,
         },
       ]),
       home: element(
@@ -344,7 +337,7 @@ export const siteDefinitions: SiteDefinition[] = [
         "ytd-ad-slot-renderer",
         "ytd-banner-promo-renderer",
         "ytd-display-ad-renderer",
-      ]),
+      ], awayFromPlayer),
     },
   },
   {
