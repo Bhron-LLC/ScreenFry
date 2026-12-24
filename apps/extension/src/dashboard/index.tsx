@@ -18,6 +18,8 @@ import { Settings } from "./Settings";
 import { About } from "./About";
 import { Earn, Share } from "./EarnShare";
 import { PresetsDialog } from "./Presets";
+import { Report } from "./Report";
+import { WeeklyReportIntro, weeklyReportUnseen } from "../ui/WhatsNew";
 import { setPasswordSetupHandler } from "../ui/PasswordPrompt";
 import "../styles/global.css";
 import "../styles/dashboard.css";
@@ -26,6 +28,7 @@ const pages = [
   { id: "windows", label: "Windows", icon: "schedules" },
   { id: "earn", label: "Earn", icon: "earn" },
   { id: "share", label: "Share", icon: "share" },
+  { id: "report", label: "Weekly report", icon: "report" },
   { id: "settings", label: "Settings", icon: "settings" },
   { id: "about", label: "About", icon: "settings" },
 ] as const;
@@ -52,7 +55,9 @@ function Dashboard() {
     [presets, setPresets] = useState<"closed" | "first" | "open">("closed"),
     // After the first offer was closed without a preset: where to find them again.
     [presetsLater, setPresetsLater] = useState(false),
-    [presetsGlow, setPresetsGlow] = useState(false);
+    [presetsGlow, setPresetsGlow] = useState(false),
+    // Closed for this page once answered (the saved flag follows a moment later).
+    [introDone, setIntroDone] = useState(false);
   const presetsButton = useRef<HTMLButtonElement>(null);
   // A fresh install offers the presets the first time the settings page opens (an update
   // never does: see migrateState).
@@ -197,6 +202,8 @@ function Dashboard() {
                       ? "Spend time on something good for you first, and earn your websites back."
                     : page === "share"
                       ? "Keep up to five setups and share them as codes."
+                    : page === "report"
+                      ? "Where your week went, and what else it could have been."
                     : "Make ScreenFry work for you."}
             </p>
           </div>
@@ -258,6 +265,12 @@ function Dashboard() {
             </section>
           </div>
         )}
+        {weeklyReportUnseen(state) && !introDone && presets === "closed" && !presetsLater && (
+          <WeeklyReportIntro
+            onOpen={() => setPage("report")}
+            onDone={() => setIntroDone(true)}
+          />
+        )}
         <AppSetupOffer
           state={state}
           onState={setState}
@@ -281,6 +294,10 @@ function Dashboard() {
             <p>{state.migrationNotice}</p>
           </details>
         )}
+        {/* Reading the report changes nothing, so it never asks for the password. */}
+        {page === "report" ? (
+          <Report state={state} />
+        ) : (
         <SettingsGate
           state={state}
           unlocked={unlocked}
@@ -343,6 +360,7 @@ function Dashboard() {
             />
           )}
         </SettingsGate>
+        )}
       </main>
     </div>
   );

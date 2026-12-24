@@ -717,6 +717,8 @@ async function handle(
     }
     case "PASSWORD_PROMPT_SEEN":
       return actions.markPasswordPromptSeen(auth);
+    case "ANNOUNCEMENT_SEEN":
+      return actions.markAnnouncementSeen(auth, request.id);
     case "REFRESH_PROTECTION":
       return { ok: true, data: await refreshProtection() };
     case "RESET_ALL":

@@ -16,6 +16,9 @@ import { healStaleBackground } from "../ui/healBackground";
 import { SettingsGate } from "../ui/SettingsGate";
 import { SitePicker } from "../ui/SitePicker";
 import { siteStatus } from "../ui/siteStatus";
+import { WeeklyReportIntro, weeklyReportUnseen } from "../ui/WhatsNew";
+import { weeklyReport } from "@core/report";
+import { hoursMinutes } from "../ui/format";
 import "../styles/global.css";
 import "../styles/dashboard.css";
 import "../styles/popup.css";
@@ -46,13 +49,31 @@ function PopupEarnGoals({ state, goals }: { state: AppState; goals: NonNullable<
     </section>
   );
 }
+/** Last week's total, in the week's first days, so the report gets noticed. */
+function PopupWeek({ state, onOpen }: { state: AppState; onOpen: () => void }) {
+  const now = new Date();
+  // Monday to Wednesday: last week's report is the news.
+  if (![1, 2, 3].includes(now.getDay())) return null;
+  const last = weeklyReport(state, now.getTime(), 1);
+  if (last.totalMs < 60_000) return null;
+  return (
+    <button type="button" className="popup-week" onClick={onOpen}>
+      <span>
+        <strong>Last week: {hoursMinutes(last.totalMs)}</strong>
+        {last.perspective && <small>{last.perspective.text}</small>}
+      </span>
+      <span aria-hidden="true">↗</span>
+    </button>
+  );
+}
 function Popup() {
   const [state, setState] = useState<AppState>(),
     [site, setSite] = useState<FeedSite>(launchSites[0].id),
     [error, setError] = useState(""),
     [unlocked, setUnlocked] = useState(false),
     [siteAccess, setSiteAccess] = useState(true),
-    [accessNoticeDismissed, setAccessNoticeDismissed] = useState(false);
+    [accessNoticeDismissed, setAccessNoticeDismissed] = useState(false),
+    [introDone, setIntroDone] = useState(false);
   const isSafari = detectBrowser() === "safari";
   useEffect(() => {
     // Opening controls must not wake a full background sweep through every tab.
@@ -259,7 +280,16 @@ function Popup() {
         </button>
         <button onClick={() => void open("windows")}>Windows ↗</button>
         <button onClick={() => void open("earn")}>Earn ↗</button>
+        <button onClick={() => void open("report")}>Report ↗</button>
       </nav>
+      {state && <PopupWeek state={state} onOpen={() => void open("report")} />}
+      {weeklyReportUnseen(state) && !introDone && (
+        <WeeklyReportIntro
+          compact
+          onOpen={() => void open("report")}
+          onDone={() => setIntroDone(true)}
+        />
+      )}
       {state && <PopupEarn state={state} />}
       <SitePicker
         value={site}
