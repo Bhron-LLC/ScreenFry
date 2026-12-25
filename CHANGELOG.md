@@ -7,7 +7,7 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
-## 1.2.0
+## 1.2.1
 
 - **Weekly report.** A new Weekly report page in ScreenFry's settings shows your week, Monday to Sunday: total time on each website, the daily average, your busiest day, the change from the week before and what that pace adds up to in a year. It also puts the time in perspective ("You could have watched Shrek 5 times back to back and still had about 30 minutes left"). Hover over a day to see its time on each website, and go back through earlier weeks with the arrows. It's built from the time ScreenFry already counts and stays in the browser.
 - **A one-time hello.** After updating, ScreenFry's toolbar popup, its settings and the Mac app each introduce weekly reports once. The popup has a Report button, and early in the week it shows last week's total.
