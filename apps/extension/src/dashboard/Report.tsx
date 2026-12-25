@@ -24,6 +24,27 @@ function Change({ now, before }: { now: number; before: number }) {
   );
 }
 
+/** What a day's bar is made of, shown on hover or keyboard focus. Most time first. */
+function DayBreakdown({ report, day }: { report: WeeklyReport; day: number }) {
+  const key = report.days[day];
+  const sites = report.sites
+    .filter((s) => s.dailyMs[day] > 0)
+    .sort((a, b) => b.dailyMs[day] - a.dailyMs[day]);
+  return (
+    <div className="report-tip" role="tooltip" id={`report-tip-${key}`}>
+      <strong>{dayName(key, "long")}</strong>
+      {sites.map((s) => (
+        <div key={s.id} className="report-tip-row">
+          <i style={{ background: s.color ?? "var(--muted)" }} />
+          <span>{s.label}</span>
+          <b>{hoursMinutes(s.dailyMs[day])}</b>
+        </div>
+      ))}
+      {!sites.length && <span className="muted">No time counted</span>}
+    </div>
+  );
+}
+
 export function Report({ state }: { state: AppState }) {
   const [weeksAgo, setWeeksAgo] = useState(0);
   const report = weeklyReport(state, Date.now(), weeksAgo);
@@ -80,13 +101,15 @@ export function Report({ state }: { state: AppState }) {
             </p>
             <Change now={report.totalMs} before={report.previousTotalMs} />
             {report.perspective && <p className="report-perspective">{report.perspective.text}</p>}
-            <div className="report-chart" aria-label="Time each day">
+            <div className="report-chart" role="group" aria-label="Time each day">
               {report.days.map((key, i) => (
                 <div
                   key={key}
                   className={`report-day ${i === today ? "is-today" : ""} ${today >= 0 && i > today ? "is-future" : ""}`}
-                  title={`${dayName(key, "long")}: ${hoursMinutes(report.dailyMs[i])}`}
+                  tabIndex={today >= 0 && i > today ? undefined : 0}
+                  aria-describedby={today >= 0 && i > today ? undefined : `report-tip-${key}`}
                 >
+                  {!(today >= 0 && i > today) && <DayBreakdown report={report} day={i} />}
                   <span className="report-day-value">{report.dailyMs[i] >= 60_000 ? hoursMinutes(report.dailyMs[i]) : ""}</span>
                   <span className="report-bar">
                     {report.sites.map((s) =>
@@ -124,7 +147,9 @@ export function Report({ state }: { state: AppState }) {
                   <p className="muted small">
                     {hoursMinutes(s.averageMs)} a day · most on {dayName(report.days[s.busiestDay], "long")} (
                     {hoursMinutes(s.dailyMs[s.busiestDay])})
-                    {s.daysPerYear >= 1 && <> · at this pace, {Math.round(s.daysPerYear)} full days a year</>}
+                    {s.daysPerYear >= 1 && (
+                      <> · at this pace, {Math.round(s.daysPerYear)} full {Math.round(s.daysPerYear) === 1 ? "day" : "days"} a year</>
+                    )}
                   </p>
                   <Change now={s.totalMs} before={s.previousMs} />
                   {s.perspective && <p className="report-site-perspective">{s.perspective.text}</p>}
