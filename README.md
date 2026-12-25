@@ -20,6 +20,7 @@ Chrome only? Get it from the **[Chrome Web Store](https://chromewebstore.google.
 | **Windows** | Schedule when websites are allowed, when they're blocked, and when their feeds open up for a while (**Fry Time**). |
 | **Earn** | Earn your time: spend minutes on a website you want to use more (say, a language app) to unlock others or earn Fry Time. |
 | **Share** | Keep five setups as **loadouts**, and share one as a short code a friend can paste. |
+| **Weekly report** | Your week on each website: totals, daily averages, the busiest day and the change from the week before, put in perspective ("You could have watched Shrek 5 times back to back"). |
 | **Optional password** | Protect your settings from impulsive changes. It never grants extra time. |
 | **Private** | Everything stays on your Mac. No account, server or analytics, and no record of the websites you visit. |
 

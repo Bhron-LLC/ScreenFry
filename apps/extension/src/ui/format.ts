@@ -48,3 +48,12 @@ export function describeDays(days: number[]): string {
   if (sorted.join() === '0,6') return 'Weekends';
   return sorted.map((day) => DAY_SHORT[day]).join(', ');
 }
+
+/** '8h', '8h 12m', '45m', '<1m': hours and minutes, no '0m' padding. */
+export function hoursMinutes(ms: number): string {
+  if (ms > 0 && ms < 60_000) return '<1m';
+  const total = Math.round(ms / 60_000);
+  const h = Math.floor(total / 60),
+    m = total % 60;
+  return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+}

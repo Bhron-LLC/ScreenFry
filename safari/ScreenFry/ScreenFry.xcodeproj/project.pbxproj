@@ -38,6 +38,7 @@
 		CFBD9EBF436945B78D4F1E0E /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 31F6C3047F6D176D12CEFD03 /* Sparkle */; };
 		DB18C231DB46B75EBC4FFC7D /* SettingsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B569E73536E468E42DCD24 /* SettingsBridge.swift */; };
 		E1FD1405DF5194B9BB11C8B2 /* MenuBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 164B3CF9D4CBC8B5E50FB717 /* MenuBar.swift */; };
+		E3D186E93CB9E3E4214D640B /* WeeklyReportIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8339CB0623F364BC9518996 /* WeeklyReportIntro.swift */; };
 		EF8305E4F9966B5108923EE2 /* DragTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480527D94926FC7DE12C154E /* DragTile.swift */; };
 		FF8392C84D31BB3C9E1924EA /* UpdatedWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC59F1854F64811EBCBF7A18 /* UpdatedWindow.swift */; };
 /* End PBXBuildFile section */
@@ -95,6 +96,7 @@
 		C926A87187A450660B765193 /* BrandIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = BrandIcon.png; sourceTree = "<group>"; };
 		CE2515CAFCFFC020BD630A93 /* build.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = build.json; sourceTree = "<group>"; };
 		D121F86DED7ECFCE62F12399 /* AboutWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutWindow.swift; sourceTree = "<group>"; };
+		D8339CB0623F364BC9518996 /* WeeklyReportIntro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReportIntro.swift; sourceTree = "<group>"; };
 		DD38B9DDD13F40FA1974265A /* BrowserSafety.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserSafety.swift; sourceTree = "<group>"; };
 		E7B569E73536E468E42DCD24 /* SettingsBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBridge.swift; sourceTree = "<group>"; };
 		E82FD0E480FC6AC785318621 /* MenuBarIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = MenuBarIcon.png; sourceTree = "<group>"; };
@@ -167,6 +169,7 @@
 				B1A46B430766DBFBEE79CC34 /* MenuBarIcon@2x.png */,
 				3DB051891D91607283BE453E /* SettingsTransfer.swift */,
 				FC59F1854F64811EBCBF7A18 /* UpdatedWindow.swift */,
+				D8339CB0623F364BC9518996 /* WeeklyReportIntro.swift */,
 				C04C43DB19F97C5AE665D076 /* SetupImages */,
 			);
 			path = ScreenFry;
@@ -341,6 +344,7 @@
 				5C021D84B4277C1736B2C841 /* SettingsBridge.swift in Sources */,
 				1EF6E4D71ACC3CB9EE13D737 /* SettingsTransfer.swift in Sources */,
 				FF8392C84D31BB3C9E1924EA /* UpdatedWindow.swift in Sources */,
+				E3D186E93CB9E3E4214D640B /* WeeklyReportIntro.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -361,14 +365,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = ScreenFry/ScreenFry.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 58;
+				CURRENT_PROJECT_VERSION = 59;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = ScreenFry/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.screenfry.ScreenFry;
 				PRODUCT_NAME = ScreenFry;
 				SCREENFRY_BETA = "";
@@ -382,14 +386,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = ScreenFry/ScreenFry.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 58;
+				CURRENT_PROJECT_VERSION = 59;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = ScreenFry/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.screenfry.ScreenFry;
 				PRODUCT_NAME = ScreenFry;
 				SCREENFRY_BETA = "";
@@ -465,7 +469,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "ScreenFry Extension/ScreenFry Extension.entitlements";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 58;
+				CURRENT_PROJECT_VERSION = 59;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = "ScreenFry Extension/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -473,7 +477,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.screenfry.ScreenFry.Extension;
 				PRODUCT_NAME = "ScreenFry Extension";
 				SDKROOT = macosx;
@@ -542,7 +546,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "ScreenFry Extension/ScreenFry Extension.entitlements";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 58;
+				CURRENT_PROJECT_VERSION = 59;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = "ScreenFry Extension/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -550,7 +554,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.screenfry.ScreenFry.Extension;
 				PRODUCT_NAME = "ScreenFry Extension";
 				SDKROOT = macosx;

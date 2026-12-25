@@ -381,6 +381,17 @@ export const markPresetsOffered = async (ctx: ActionContext): Promise<ActionResu
   ok: true,
   data: await ctx.store.update((s) => ({ ...s, presetsOffered: true })),
 });
+/** Remembers that a what's-new announcement was shown. Not a settings change. */
+export const markAnnouncementSeen = async (
+  ctx: ActionContext,
+  id: string,
+): Promise<ActionResult<AppState>> => ({
+  ok: true,
+  data: await ctx.store.update((s) => ({
+    ...s,
+    announcementsSeen: [...new Set([...(s.announcementsSeen ?? []), String(id)])],
+  })),
+});
 /** Remembers that the first-change password prompt was shown, so it appears only once. */
 export const markPasswordPromptSeen = (ctx: ActionContext) =>
   protectedUpdate(ctx, (s) => ({ ...s, passwordPromptSeen: true }));

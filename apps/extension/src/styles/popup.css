@@ -212,3 +212,22 @@
 .popup-earn-label {
   font-weight: 600;
 }
+/* Early in the week: last week's total, linking to the report. */
+.popup-week {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.popup-week > span:first-child { flex: 1; display: grid; gap: 2px; }
+.popup-week strong { font-size: 13.5px; }
+.popup-week small { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.popup-week > span:last-child { color: var(--accent); }

@@ -32,6 +32,7 @@ export type Request = (
   | { type: "PRESETS_OFFERED" }
   | { type: "USE_PRESET"; preset: string }
   | { type: "PASSWORD_PROMPT_SEEN" }
+  | { type: "ANNOUNCEMENT_SEEN"; id: string }
   | { type: "REFRESH_PROTECTION" }
   | { type: "RESET_ALL" }
   | { type: "OPEN_SAFARI_SETTINGS" }
