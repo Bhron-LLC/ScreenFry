@@ -8,6 +8,9 @@ enum UpdatedWindow {
     private static let notesKey = "updatedWindowNotes"
     private static let betaKey = "updatedWindowBeta"
     private static var panel: NSPanel?
+    static var isVisible: Bool { panel?.isVisible == true }
+    /// Called once when the window closes (so another pop-up can wait its turn).
+    static var onClose: (() -> Void)?
 
     static func remember(version: String, notes: String?, beta: Bool) {
         let d = UserDefaults.standard
@@ -30,6 +33,12 @@ enum UpdatedWindow {
             styleMask: quietly ? [.titled, .closable, .nonactivatingPanel] : [.titled, .closable],
             backing: .buffered, defer: false)
         panel.title = "ScreenFry Updated"
+        // OK, See All Changes or the close button: whatever was waiting its turn goes next.
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel, queue: .main) { _ in
+            let next = onClose
+            onClose = nil
+            next?()
+        }
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.level = .floating

@@ -13,7 +13,8 @@ const paths: Record<string, string> = {
   earn: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v6M9.5 11.5 12 9l2.5 2.5M9 2h6',
   share: 'M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0',
   lab: 'M9 3h6M10 3v6L4.6 18.2A1.9 1.9 0 0 0 6.2 21h11.6a1.9 1.9 0 0 0 1.6-2.8L14 9V3M7.5 14h9',
-  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6'
+  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  report: 'M4 20h16M7 16v-5M12 16V6M17 16v-8'
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof paths | string; size?: number }) {

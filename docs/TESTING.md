@@ -17,6 +17,12 @@ The Chrome integration test uses a throwaway profile and protocol-served local f
 
 Do not run a build while the integration test is using `dist/chrome`.
 
+## Weekly report and its one-time introduction — December 24, 2026
+
+- `tests/weekly-report.test.ts`: Monday-to-Sunday weeks (and across the November DST change), per-website totals, averages over the days so far, the week before, usage from deleted rules left out, how far back the arrows go, the same perspective every time a report opens and no repeats between websites, comparison counts kept between 1 and 20, wording ("three episodes of The Office", "driven from NYC to DC twice", Shrek's 8-hour example), and the announcement flag (fresh install: already seen; update: not; saved without the password; the Mac app's `open.screenfry.invalid/report` route).
+- Checked in headless Chrome with two weeks of seeded usage: the dashboard and popup show the introduction once, "See my week" opens the report and saves it as seen, reloading doesn't bring it back, and the report, its earlier week and dark mode render properly (screenshots). Hovering or tabbing to a day shows its time per website. `npm run check` and `npm run test:e2e` pass.
+- The Mac app compiles (unsigned Debug build, unregistered after). Its sheet was rendered offscreen by compiling `WeeklyReportIntro.swift` with a stub; it wasn't seen in the running app, nor in Safari.
+
 ## 1.0.6: Safari kept turning ScreenFry off — December 2, 2026
 
 - Samir's Safari kept unticking ScreenFry and starting it with empty storage. `pluginkit -m -A -vvv -i com.screenfry.ScreenFry.Extension` listed 22 other registered copies of the extension besides /Applications/ScreenFry.app: builds in `dist/` (Release, Debug, App Store review and archive), Debug builds in agents' scratch folders and old copies in the Trash. Safari runs one copy per identifier, and a switch to another copy is treated as a different extension (off, new storage). Unregistering them (`pluginkit -r`, `lsregister -u`, no files deleted) left only the installed copy.

@@ -156,6 +156,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             || AppLoadouts.all().contains { $0 != nil }
             || SettingsBrowser.allCases.contains { SettingsTransfer.checkIn($0) != nil }
         offerPresetsOnShow = AppPresets.shouldOffer(existingInstall: existingInstall)
+        // What's new is for people updating; a fresh install starts with it all.
+        if !existingInstall { WeeklyReportIntro.markSeen() }
         #if canImport(Sparkle)
         _ = updater
         #endif
@@ -258,6 +260,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         refreshState()
         offerPresetsIfNew()
+        introduceWeeklyReports()
+    }
+
+    /// Once, after the update that brought weekly reports: a short sheet that opens the
+    /// report in a browser that has checked in.
+    private func introduceWeeklyReports() {
+        guard !WeeklyReportIntro.seen, !offerPresetsOnShow, window?.isVisible == true else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, let window = self.window, window.isVisible else { return }
+            // "ScreenFry updated" is up: one pop-up at a time, this one after it closes.
+            if UpdatedWindow.isVisible {
+                UpdatedWindow.onClose = { [weak self] in self?.introduceWeeklyReports() }
+                return
+            }
+            let connected = self.transferBrowsers.filter { SettingsTransfer.checkIn($0) != nil }
+            WeeklyReportIntro.show(over: window, browsers: connected) { [weak self] browser in
+                self?.openScreenFryPage("report", in: browser)
+            }
+        }
     }
 
     // MARK: Presets
@@ -649,6 +670,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         offerPresetsIfNew()
+        introduceWeeklyReports()
     }
 
     /// A rounded section with a title, status dot, numbered steps and buttons.
@@ -1012,11 +1034,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// address changes per install, so Safari gets an address that never loads (`.invalid` is
     /// reserved) and ScreenFry there swaps the tab for its settings page.
     @objc private func openScreenFrySettings(_ sender: NSButton) {
-        let chrome = sender.tag == 1
+        openScreenFryPage("settings", in: sender.tag == 1 ? .chrome : .safari)
+    }
+
+    /// Opens a section of ScreenFry's settings page (`settings`, `report`…) in that browser.
+    private func openScreenFryPage(_ page: String, in browser: SettingsBrowser) {
+        let chrome = browser == .chrome
         let bundleID = chrome ? Self.chromeBundleID : "com.apple.Safari"
         let address = chrome
-            ? "chrome-extension://\(SettingsTransfer.extensionId(.chrome) ?? ChromeInstaller.unpackedExtensionId)/dashboard.html#settings"
-            : "https://open.screenfry.invalid/settings"
+            ? "chrome-extension://\(SettingsTransfer.extensionId(.chrome) ?? ChromeInstaller.unpackedExtensionId)/dashboard.html#\(page)"
+            : "https://open.screenfry.invalid/\(page)"
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID),
               let page = URL(string: address) else { return }
         NSWorkspace.shared.open([page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in

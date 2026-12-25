@@ -171,6 +171,11 @@ export interface AppState {
    * nothing in ScreenFry contacts the library.
    */
   libraryEnabled?: boolean;
+  /**
+   * What's-new announcements already shown (ids from ANNOUNCEMENTS in packages/core). A fresh
+   * install starts with all of them, so only people updating see one.
+   */
+  announcementsSeen?: string[];
   migrationNotice?: string;
 }
 export type PolicyReason =

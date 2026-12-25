@@ -720,6 +720,8 @@ async function handle(
       return actions.markPasswordPromptSeen(auth);
     case "SET_LIBRARY":
       return actions.setLibraryEnabled(auth, request.enabled);
+    case "ANNOUNCEMENT_SEEN":
+      return actions.markAnnouncementSeen(auth, request.id);
     case "REFRESH_PROTECTION":
       return { ok: true, data: await refreshProtection() };
     case "RESET_ALL":

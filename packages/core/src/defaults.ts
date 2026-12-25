@@ -42,8 +42,13 @@ export function createDefaultState(browser: BrowserKind = "chrome"): AppState {
     warningsEnabled: true,
     // A fresh install offers the presets once; saved state from before they existed doesn't.
     presetsOffered: false,
+    // Announcements introduce new features to people updating; a fresh install skips them.
+    announcementsSeen: [...ANNOUNCEMENTS],
   };
 }
+/** One-time what's-new pop-ups, newest last. */
+export const ANNOUNCEMENTS = ["weekly-report"] as const;
+export type Announcement = (typeof ANNOUNCEMENTS)[number];
 export function emptyUsageDay(dateKey: string): UsageDay {
   return {
     dateKey,
@@ -118,6 +123,10 @@ export function migrateState(
   // Only a fresh install (saved as false) is offered the presets: updating from a version
   // without them, or one that already offered them, never shows them by itself.
   state.presetsOffered = raw.presetsOffered !== false;
+  // Saved state from before announcements existed hasn't seen any.
+  state.announcementsSeen = Array.isArray(raw.announcementsSeen)
+    ? raw.announcementsSeen.filter((id): id is string => typeof id === "string")
+    : [];
   if (typeof raw.usageAsOf === "number") state.usageAsOf = raw.usageAsOf;
   state.windows =
     !legacy && Array.isArray(raw.windows)
