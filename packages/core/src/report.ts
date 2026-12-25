@@ -147,25 +147,39 @@ export interface Comparison {
 }
 const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-/** "a marathon", "two 20-minute power naps", "18 eggs": words read better for small counts. */
+/** "an episode", "three episodes", "18 episodes": words read better for small counts. */
 const plural = (n: number, one: string, many = `${one}s`) =>
   n === 1 ? `${/^[aeiou]/i.test(one) ? "an" : "a"} ${one}` : `${WORDS[n] ?? n} ${many}`;
-/** Well-known durations, shortest first. Counts are whole repeats; the rest is "left over". */
+/**
+ * Shows, movies, books and drives, shortest first (approximate: books at 250 words a minute,
+ * drives without traffic). Counts are whole repeats; the rest is "left over".
+ */
 export const COMPARISONS: Comparison[] = [
-  { id: "egg", minutes: 6, phrase: (n) => `soft-boiled ${plural(n, "egg")}` },
-  { id: "nap", minutes: 20, phrase: (n) => `taken ${plural(n, "20-minute power nap")}` },
+  { id: "bluey", minutes: 7, phrase: (n) => `watched ${plural(n, "episode")} of Bluey` },
+  { id: "office", minutes: 22, phrase: (n) => `watched ${plural(n, "episode")} of The Office` },
   {
     id: "shrek",
     minutes: 90,
     phrase: (n) => (n === 1 ? "watched all of Shrek" : `watched Shrek ${times(n)} back to back`),
   },
-  { id: "titanic", minutes: 195, phrase: (n) => `sat through Titanic ${times(n)}` },
-  { id: "marathon", minutes: 270, phrase: (n) => `run ${plural(n, "marathon")} at an average pace` },
-  { id: "flight", minutes: 420, phrase: (n) => `flown from New York to London ${times(n)}` },
-  { id: "workweek", minutes: 2400, phrase: (n) => `worked ${plural(n, "full 40-hour week")}` },
-  { id: "moon", minutes: 76 * 60, phrase: (n) => `flown to the Moon like Apollo 11 ${times(n)}` },
+  { id: "gatsby", minutes: 190, phrase: (n) => `read The Great Gatsby ${n === 1 ? "cover to cover" : times(n)}` },
+  { id: "titanic", minutes: 195, phrase: (n) => (n === 1 ? "sat through all of Titanic" : `sat through Titanic ${times(n)}`) },
+  { id: "nyc-dc", minutes: 255, phrase: (n) => `driven from NYC to DC${n === 1 ? "" : ` ${times(n)}`}` },
+  {
+    id: "potter",
+    minutes: 310,
+    phrase: (n) => `read the first Harry Potter book ${n === 1 ? "cover to cover" : times(n)}`,
+  },
+  {
+    id: "rings",
+    minutes: 682,
+    phrase: (n) => `watched the extended Lord of the Rings trilogy ${times(n)}`,
+  },
+  { id: "nyc-la", minutes: 41 * 60, phrase: (n) => `driven from NYC to LA${n === 1 ? "" : ` ${times(n)}`}` },
+  { id: "breaking-bad", minutes: 62 * 47, phrase: (n) => `watched all of Breaking Bad ${times(n)}` },
+  { id: "friends", minutes: 236 * 22, phrase: (n) => `watched every episode of Friends ${times(n)}` },
 ];
-/** Fewer whole repeats than this reads as a stretch; more reads as a pile of eggs. */
+/** Fewer whole repeats than this reads as a stretch; more stops meaning anything. */
 const MIN_COUNT = 1,
   MAX_COUNT = 20;
 
@@ -199,7 +213,7 @@ function hash(text: string) {
 /**
  * The time as something else it could have been. The pick depends only on `seed` (the week and
  * website), so a report reads the same every time it opens; `used` keeps one report from
- * repeating a comparison while others fit. Under 6 minutes there's nothing to say.
+ * repeating a comparison while others fit. Under 7 minutes there's nothing to say.
  */
 export function perspective(ms: number, seed: string, used: Set<string> = new Set()): Perspective | undefined {
   const fits = COMPARISONS.filter((c) => {
@@ -207,7 +221,7 @@ export function perspective(ms: number, seed: string, used: Set<string> = new Se
     return n >= MIN_COUNT && n <= MAX_COUNT;
   });
   if (!fits.length) {
-    // More than 20 Moon trips: say it anyway.
+    // Every episode of Friends more than 20 times over: say it anyway.
     const last = COMPARISONS[COMPARISONS.length - 1];
     if (ms < last.minutes * MINUTE) return;
     fits.push(last);

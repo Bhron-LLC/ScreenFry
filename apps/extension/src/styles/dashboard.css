@@ -1190,7 +1190,8 @@
   margin-top: 16px;
 }
 /* The bar has a fixed height so its segments' percentages (of the busiest day) resolve. */
-.report-day { display: grid; grid-template-rows: auto 110px auto; gap: 4px; text-align: center; min-width: 0; }
+.report-day { display: grid; grid-template-rows: auto 110px auto; gap: 4px; text-align: center; min-width: 0; position: relative; border-radius: 9px; }
+.report-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .report-day-value { min-height: 1.4em; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .report-bar {
   display: flex;
@@ -1203,6 +1204,37 @@
 .report-day-name { font-size: 12px; font-weight: 650; color: var(--muted); }
 .report-day.is-today .report-day-name { color: var(--accent); }
 .report-day.is-future .report-bar { background: none; border: 1px dashed var(--line); }
+/* What a day is made of, above its bar on hover or focus. */
+.report-tip {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 5px;
+  min-width: 150px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.18);
+  color: var(--ink);
+  font-size: 12.5px;
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.report-day:hover .report-tip, .report-day:focus-visible .report-tip { visibility: visible; opacity: 1; }
+/* The outer days line up with their edge, so the card never sticks out of the page. */
+.report-day:first-child .report-tip { left: 0; transform: none; }
+.report-day:last-child .report-tip { left: auto; right: 0; transform: none; }
+.report-tip-row { display: flex; align-items: center; gap: 7px; }
+.report-tip-row i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.report-tip-row b { margin-left: auto; padding-left: 16px; font-variant-numeric: tabular-nums; }
 .report-sites { display: grid; gap: 10px; }
 .report-site { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; }
 .report-site-body { flex: 1; display: grid; gap: 5px; min-width: 0; }

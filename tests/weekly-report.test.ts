@@ -126,7 +126,7 @@ describe("perspective", () => {
   });
 
   it("every comparison it picks fits between 1 and 20 times", () => {
-    for (const minutes of [6, 19, 45, 90, 200, 480, 1500, 3000, 6000, 20000]) {
+    for (const minutes of [7, 19, 45, 90, 200, 480, 1500, 3000, 6000, 20000]) {
       for (let i = 0; i < 40; i++) {
         const p = perspective(minutes * MIN, `${minutes}-${i}`)!;
         const unit = COMPARISONS.find((c) => c.id === p.comparison)!.minutes;
@@ -141,8 +141,8 @@ describe("perspective", () => {
   it("has nothing to say about a few minutes, and still says something about weeks", () => {
     expect(perspective(5 * MIN, "x")).toBeUndefined();
     const huge = perspective(2000 * HOUR, "x")!;
-    expect(huge.comparison).toBe("moon");
-    expect(huge.text).toMatch(/^You could have flown to the Moon like Apollo 11 26 times/);
+    expect(huge.comparison).toBe("friends");
+    expect(huge.text).toMatch(/^You could have watched every episode of Friends 23 times/);
   });
 
   it("counts read naturally", () => {
@@ -152,9 +152,12 @@ describe("perspective", () => {
         if (p?.comparison === id) return p.text;
       }
     };
-    expect(pick(280 * MIN, "marathon")).toBe("You could have run a marathon at an average pace and still had about 10 minutes left.");
-    expect(pick(41 * MIN, "nap")).toBe("You could have taken two 20-minute power naps.");
-    expect(pick(18 * 6 * MIN, "egg")).toBe("You could have soft-boiled 18 eggs.");
+    expect(pick(265 * MIN, "nyc-dc")).toBe("You could have driven from NYC to DC and still had about 10 minutes left.");
+    expect(pick(510 * MIN, "nyc-dc")).toBe("You could have driven from NYC to DC twice.");
+    expect(pick(190 * MIN, "gatsby")).toBe("You could have read The Great Gatsby cover to cover.");
+    expect(pick(22 * MIN, "office")).toBe("You could have watched an episode of The Office.");
+    expect(pick(66 * MIN, "office")).toBe("You could have watched three episodes of The Office.");
+    expect(pick(18 * 7 * MIN, "bluey")).toBe("You could have watched 18 episodes of Bluey.");
   });
 
   it("rounds what's left over", () => {
