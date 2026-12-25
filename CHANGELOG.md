@@ -7,6 +7,8 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+- **Fixed:** the weekly report said "1 full days a year".
+
 ## 1.2.0
 
 - **Weekly report.** A new Weekly report page in ScreenFry's settings shows your week, Monday to Sunday: total time on each website, the daily average, your busiest day, the change from the week before and what that pace adds up to in a year. It also puts the time in perspective ("You could have watched Shrek 5 times back to back and still had about 30 minutes left"). Go back through earlier weeks with the arrows. It's built from the time ScreenFry already counts and stays in the browser.

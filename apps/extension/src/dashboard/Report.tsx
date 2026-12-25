@@ -124,7 +124,9 @@ export function Report({ state }: { state: AppState }) {
                   <p className="muted small">
                     {hoursMinutes(s.averageMs)} a day · most on {dayName(report.days[s.busiestDay], "long")} (
                     {hoursMinutes(s.dailyMs[s.busiestDay])})
-                    {s.daysPerYear >= 1 && <> · at this pace, {Math.round(s.daysPerYear)} full days a year</>}
+                    {s.daysPerYear >= 1 && (
+                      <> · at this pace, {Math.round(s.daysPerYear)} full {Math.round(s.daysPerYear) === 1 ? "day" : "days"} a year</>
+                    )}
                   </p>
                   <Change now={s.totalMs} before={s.previousMs} />
                   {s.perspective && <p className="report-site-perspective">{s.perspective.text}</p>}
