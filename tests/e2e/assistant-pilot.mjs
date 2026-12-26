@@ -1,19 +1,29 @@
-// Explicit pilot fixture only. Chrome sends its real extension requests, intercepted
-// inside the throwaway profile and fulfilled by the local Worker + in-memory SQLite.
+// Chrome runs in a throwaway profile. Default to the in-memory Worker and require
+// both the production build origin and a separate opt-in for a live smoke test.
 import worker from "../../worker/src/index.ts";
-import { pair } from "../../worker/test/auth-fixture.ts";
+import { oauthFlow, pairWithCodes } from "../../worker/test/auth-fixture.ts";
 import { fixture } from "../../worker/test/fixture.ts";
 
-const origin = "https://screenfry-mcp.test.workers.dev";
+const live = process.env.SCREENFRY_TEST_LIVE === "1";
+const origin = live
+  ? "https://screenfry-mcp.bhron-site.workers.dev"
+  : "https://screenfry-mcp.test.workers.dev";
+if (process.env.SCREENFRY_MCP_ORIGIN !== origin) throw Error("Unexpected pilot build origin");
 
 export function assistantPilot({ session, cdp, evaluate, check, waitFor, open, urlOf }) {
   const env = fixture();
+  // Handle the synthetic redirect in memory. Never send the code to the assistant.
+  const transport = (request) => live
+    ? fetch(request, { redirect: "manual", signal: AbortSignal.timeout(10000) })
+    : worker.fetch(request, env);
+  const flow = oauthFlow(transport, origin);
   let requests = 0;
 
   async function respond({ request, requestId }) {
     try {
       requests++;
       if (new URL(request.url).origin !== origin) throw new Error();
+      if (live) return await cdp("Fetch.continueRequest", { requestId }, session);
       const body =
         request.postData ??
         Buffer.concat((request.postDataEntries ?? []).map(({ bytes }) => Buffer.from(bytes, "base64")));
@@ -69,10 +79,10 @@ export function assistantPilot({ session, cdp, evaluate, check, waitFor, open, u
       dashboard,
       'document.querySelector("#assistants .assistant-code").textContent',
     );
-    const { access } = await pair(env, {}, origin, { chrome: code });
+    const { access } = await pairWithCodes(flow, origin, [code]);
     let id = 0;
     async function tool(name, args = {}) {
-      const response = await worker.fetch(
+      const response = await transport(
         new Request(origin + "/mcp", {
           method: "POST",
           headers: {
@@ -88,7 +98,6 @@ export function assistantPilot({ session, cdp, evaluate, check, waitFor, open, u
             params: { name, arguments: args },
           }),
         }),
-        env,
       );
       const { result } = await response.json();
       if (!result?.structuredContent || result.isError) throw new Error("Pilot failed at " + name);
@@ -158,12 +167,21 @@ export function assistantPilot({ session, cdp, evaluate, check, waitFor, open, u
       "disconnected Chrome stops contacting the Worker",
       (await checked()).ok && before === requests,
     );
+    const revoked = await flow.send("/mcp", { headers: { Authorization: "Bearer " + access } });
+    check("disconnect invalidates the synthetic grant", revoked.status === 401);
   }
 
   return {
     session,
     respond,
-    run,
+    async run(dashboard, send, getState) {
+      try {
+        await run(dashboard, send, getState);
+      } finally {
+        // Also clean up when a check fails after registration or consent.
+        if (live) await send({ type: "ASSISTANT", action: "disconnect" }).catch(() => {});
+      }
+    },
     enable: () =>
       cdp(
         "Fetch.enable",

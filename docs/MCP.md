@@ -4,6 +4,8 @@ This optional build connects a browser extension to a dedicated Cloudflare Worke
 
 ## Connect
 
+The private pilot uses `https://screenfry-mcp.bhron-site.workers.dev/mcp` with OAuth. The account suffix is shared with other Workers. This service has its own database and no website routes.
+
 1. Install a pilot build in a fresh profile. For Chrome, load the unpacked extension from `dist/chrome`. For Safari, use a test Mac or an isolated user account and enable ScreenFry with website access. Avoid registering a test extension alongside a personal one.
 2. In the assistant's MCP connection settings, add the deployed HTTPS origin followed by `/mcp` and choose OAuth. Start from the assistant so ScreenFry can verify the callback and show the requester.
 3. In each browser, open ScreenFry → Settings → AI assistants → **Get pairing code**. Enter the code only on the matching ScreenFry connection page. The codes expire in five minutes. To link Chrome and Safari together, enter both codes in the same form. Review the browser names and permissions before choosing **Allow access**.

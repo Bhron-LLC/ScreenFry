@@ -333,3 +333,9 @@ npm run build:safari
 ```
 
 The test hostname is only for CI. The Chrome harness intercepts the test worker's requests, uses synthetic pairing and checks real Chrome blocking. Server tests also cover PKCE, refresh, revocation, browser isolation and late acknowledgements. Cross-browser Vitest tests use simulated browser APIs. The separate Worker CI job exercises both migrations, consent, delivery and disconnection in local Wrangler and D1. For release checks including live Safari, see [MCP](MCP.md).
+
+For a post-deploy check, explicitly opt in to the live Worker using the command below. A push to a `dev/` branch in the original repository with `[test-live-mcp]` in the head commit message also runs it. Ordinary CI and pull requests stay isolated. Only the disposable Chrome installation and a synthetic OAuth client contact the production pilot. The assistant callback stays in the test process, Instagram uses a local fixture, and the test checks revocation after disconnect.
+
+```sh
+SCREENFRY_TEST_LIVE=1 SCREENFRY_MCP_ORIGIN=https://screenfry-mcp.bhron-site.workers.dev npm run test:e2e
+```

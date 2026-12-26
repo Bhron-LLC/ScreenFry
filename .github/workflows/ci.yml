@@ -37,6 +37,14 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
           SCREENFRY_MCP_ORIGIN: https://screenfry-mcp.test.workers.dev
 
+      - name: Verify the deployed MCP pilot with a disposable Chrome profile
+        if: github.repository == 'Bhron-LLC/ScreenFry' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/dev/') && contains(github.event.head_commit.message, '[test-live-mcp]')
+        run: npm run test:e2e
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          SCREENFRY_TEST_LIVE: '1'
+          SCREENFRY_MCP_ORIGIN: https://screenfry-mcp.bhron-site.workers.dev
+
   worker:
     name: Worker and local D1
     runs-on: ubuntu-latest

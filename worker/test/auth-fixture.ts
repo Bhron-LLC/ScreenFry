@@ -114,15 +114,22 @@ export async function pair(
   codes: Browsers = {},
 ) {
   const test = oauth(env, issuer);
-  const registration = await test.register();
-  assert.equal(registration.status, 201);
-  const { client_id: client } = (await registration.json()) as { client_id: string };
-  const { review } = await test.begin(client);
   const entries: string[] = [];
   for (const kind of ["chrome", "safari"] as const) {
     if (codes[kind]) entries.push(codes[kind]);
     else if (ids[kind]) entries.push(await issue(env, ids[kind]));
   }
+  const result = await pairWithCodes(test, issuer, entries);
+  const grant = await test.check(result.access);
+  assert.ok(grant);
+  return { ...result, grant };
+}
+
+export async function pairWithCodes(test: ReturnType<typeof oauthFlow>, issuer: string, entries: string[]) {
+  const registration = await test.register();
+  assert.equal(registration.status, 201);
+  const { client_id: client } = (await registration.json()) as { client_id: string };
+  const { review } = await test.begin(client);
   const { approve } = await review(entries[0], entries[1]);
   const confirmation = await approve();
   assert.equal(confirmation.status, 303);
@@ -135,7 +142,5 @@ export async function pair(
     access_token: string;
     refresh_token: string;
   };
-  const grant = await test.check(access);
-  assert.ok(grant);
-  return { access, refresh, client, grant };
+  return { access, refresh, client };
 }

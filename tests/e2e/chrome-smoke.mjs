@@ -796,7 +796,8 @@ try {
   );
   if (!workerTarget) throw Error("Extension worker not found");
   const workerSession = await attach(workerTarget.targetId);
-  if (process.env.SCREENFRY_MCP_ORIGIN === "https://screenfry-mcp.test.workers.dev") {
+  if (process.env.SCREENFRY_MCP_ORIGIN === "https://screenfry-mcp.test.workers.dev" ||
+      process.env.SCREENFRY_TEST_LIVE === "1") {
     const { assistantPilot } = await import("./assistant-pilot.mjs");
     pilot = assistantPilot({ session: workerSession, cdp, evaluate, check, waitFor, open, urlOf });
     await pilot.enable();
