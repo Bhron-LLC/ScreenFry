@@ -63,8 +63,8 @@ export async function status(env: Env, grant: string, id: string) {
   return results.length ? { requestId: id, results } : null;
 }
 
-/** Browsers check in about once a minute, so a fresh request is usually confirmed while
- * the assistant waits here. Older pending work (a closed browser) answers immediately.
+/** Chrome usually confirms within seconds and other browsers check about once a minute, so
+ * a fresh request is usually confirmed while the assistant waits here. Older pending work (a closed browser) answers immediately.
  * Bounded below assistants' request timeouts and D1's queries-per-invocation limit. */
 export async function settled(env: Env, grant: string, id: string) {
   let receipt = await status(env, grant, id);
@@ -146,6 +146,33 @@ async function pull(env: Env, id: string) {
   });
 }
 
+/** Hold a browser's request open until it has something to pull. This says only that there
+ * is news: pull stays the one place that hands out changes. Under Chrome's 30-second limit
+ * for a background fetch, and one small read per poll. */
+async function wait(env: Env, id: string) {
+  for (let i = 0; i < 12; i++) {
+    const now = Date.now();
+    const news = await first<{ linked: number; pending: number }>(
+      env,
+      `SELECT EXISTS (SELECT 1 FROM grant_links l JOIN grants g ON g.id=l.grant_id
+        WHERE l.installation_id=? AND g.expires_at>?) linked,
+      EXISTS (SELECT 1 FROM deliveries d JOIN requests r USING(revision)
+        JOIN grant_links l ON l.grant_id=r.grant_id AND l.installation_id=d.installation_id
+        JOIN grants g ON g.id=l.grant_id
+        WHERE d.installation_id=? AND d.status='pending' AND d.expires_at>? AND g.expires_at>?) pending`,
+      id,
+      now,
+      id,
+      now,
+      now,
+    );
+    // Changes that need a password or permission are not news. They wait for the user.
+    if (!news?.linked || (news.pending && env.WRITES_ENABLED === "true")) return json({ ready: true });
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  return json({ ready: false });
+}
+
 export async function browser(request: Request, env: Env, action: string) {
   if (request.method !== "POST") return json({ error: "method" }, 405);
   const token = /^Bearer ([0-9a-f]{64})$/.exec(request.headers.get("authorization") ?? "");
@@ -184,6 +211,7 @@ export async function browser(request: Request, env: Env, action: string) {
   if (!(await first(env, "SELECT 1 FROM installations WHERE id=?", id)))
     return json({ error: "unauthorized" }, 401);
   if (action === "pull" && !keys) return pull(env, id);
+  if (action === "wait" && !keys) return wait(env, id);
   if (action === "revoke" && keys === 1 && typeof args.grantId === "string") {
     await run(env, "DELETE FROM grant_links WHERE installation_id=? AND grant_id=?", id, args.grantId);
     return json({ ok: true });

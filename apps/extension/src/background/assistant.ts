@@ -67,17 +67,17 @@ function newToken() {
   ).join("");
 }
 
-type Endpoint = "pair" | "pull" | "ack" | "disconnect" | "revoke";
+type Endpoint = "pair" | "pull" | "wait" | "ack" | "disconnect" | "revoke";
 const unavailable = "Can’t reach ScreenFry’s connection service. Your local controls still work.";
 class Unlinked extends Error {}
-async function post(action: Endpoint, token: string, body: object = {}) {
+async function post(action: Endpoint, token: string, body: object = {}, timeout = 6000) {
   const response = await fetch(__ASSISTANT_ORIGIN__ + "/v1/browser/" + action, {
     method: "POST",
     credentials: "omit",
     redirect: "error",
     cache: "no-store",
     referrerPolicy: "no-referrer",
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(timeout),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
     body: JSON.stringify(body),
   });
@@ -123,6 +123,16 @@ function parsePull(data: Record<string, unknown>, now: number) {
       typeof pairingExpiresAt === "number" && pairingExpiresAt > now ? pairingExpiresAt : undefined,
   };
 }
+/** Chrome stops an idle background after 30 seconds. Calling an extension API restarts that
+ * clock, so each held request (at most 24 seconds) finishes before the next call. A locked
+ * computer goes back to checking once a minute. */
+async function awake() {
+  try {
+    return (await withTimeout(chrome.idle.queryState(60))) !== "locked";
+  } catch {
+    return false;
+  }
+}
 async function hasAccess(site: FeedSite) {
   const domains = siteDefinitions.find((s) => s.site === site)!.domains;
   try {
@@ -149,6 +159,7 @@ function view(link?: Installation): AssistantStatus {
  * state-store update or in the heartbeat's local enforcement path. */
 export class AssistantClient {
   private tail: Promise<unknown> = Promise.resolve();
+  private listening = false;
   constructor(
     private ctx: ActionContext,
     private changed: (sites: FeedSite[]) => void,
@@ -163,6 +174,33 @@ export class AssistantClient {
 
   heartbeat() {
     return this.serialize(() => this.refresh("automatic")).catch(() => undefined);
+  }
+
+  /** Chrome keeps one request open so a change arrives in seconds. It stays outside the
+   * queue, so it never delays the settings page, and only prompts an ordinary check. Any
+   * failure, including a server without this endpoint, leaves the once-a-minute check. */
+  async listen() {
+    if (this.listening || detectBrowser() !== "chrome") return;
+    this.listening = true;
+    try {
+      // Never spin if a change somehow stays pending. The next heartbeat starts over.
+      for (let prompts = 0; prompts < 3; ) {
+        const link = await this.storage.read();
+        if (!link?.grants.length || (link.retryAt ?? 0) > this.ctx.now() || !(await awake())) return;
+        const started = this.ctx.now();
+        const { ready } = await post("wait", link.token, {}, 28_000);
+        if (ready === true) {
+          prompts++;
+          await this.serialize(() => this.refresh("prompted"));
+        } else if (ready === false && this.ctx.now() - started > 10_000) prompts = 0;
+        else return;
+      }
+    } catch (error) {
+      if (error instanceof Unlinked)
+        await this.serialize(() => this.refresh("prompted")).catch(() => undefined);
+    } finally {
+      this.listening = false;
+    }
   }
 
   // Serialize reset/erase with delivery so no in-flight pull can undo a reset.
@@ -243,7 +281,7 @@ export class AssistantClient {
   }
 
   private async refresh(
-    reason: "manual" | "automatic" | "waiting",
+    reason: "manual" | "automatic" | "waiting" | "prompted",
     context = this.ctx,
   ): Promise<AssistantStatus> {
     let link = await this.storage.read();

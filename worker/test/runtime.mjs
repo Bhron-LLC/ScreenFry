@@ -51,7 +51,11 @@ async function call(name, args) {
   assert.ok(result.result?.structuredContent, name);
   return result.result.structuredContent;
 }
+// Start the held check-in first. The edit that follows must answer it.
+const held = browser("wait");
+await delay(500);
 const { requestId } = await call("set_daily_limit", { site: "instagram", minutes: 20 });
+assert.deepEqual(await held, { ready: true });
 const { changes } = await browser("pull");
 assert.equal(changes.length, 1);
 assert.equal(changes[0].requestId, requestId);
@@ -65,4 +69,4 @@ assert.equal(
   (await flow.send("/mcp", { headers: { authorization: "Bearer " + access_token } })).status,
   401,
 );
-console.log("Local Worker and D1 passed pairing, consent, PKCE, delivery, receipt and disconnect.");
+console.log("Local Worker and D1 passed pairing, consent, PKCE, held check-in, delivery, receipt and disconnect.");

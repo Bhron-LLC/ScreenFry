@@ -211,6 +211,51 @@ test("a status check stops waiting when a browser stays away or edits are paused
   assert.deepEqual((await call("get_request_status", args)).structuredContent.results, pending);
 });
 
+test("a held check-in answers on a new edit, a lost grant or its time limit", async (t) => {
+  const env = fixture();
+  const { call, pull, ack, browser, chrome, grant } = await client(env);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  async function hold(during?: () => Promise<unknown>) {
+    let answered = false;
+    const held = browser(chrome, "wait").finally(() => (answered = true));
+    let polls = 0;
+    for (; !answered && polls < 30; polls++) {
+      await settle();
+      if (polls === 2) await during?.();
+      t.mock.timers.tick(2000);
+      await settle();
+    }
+    const response = await held;
+    assert.equal(response.status, 200);
+    return { polls, body: await response.json() };
+  }
+  const quiet = await hold();
+  assert.deepEqual(quiet.body, { ready: false });
+  assert.ok(quiet.polls >= 12 && quiet.polls <= 13, `held for ${quiet.polls} polls`);
+
+  // The prompt itself carries no change. Work the user must unlock is not a new prompt.
+  const edited = await hold(() => call("set_daily_limit", limit));
+  assert.deepEqual(edited.body, { ready: true });
+  assert.ok(edited.polls <= 4);
+  await ack(chrome, (await pull())[0], "password");
+  assert.equal((await pull()).length, 1);
+  assert.deepEqual((await hold()).body, { ready: false });
+
+  // Paused edits hold for the full time, so a browser never asks again at once.
+  await call("set_daily_limit", { ...limit, minutes: 30 });
+  env.WRITES_ENABLED = "false";
+  assert.deepEqual((await hold()).body, { ready: false });
+  env.WRITES_ENABLED = "true";
+  assert.deepEqual((await hold()).body, { ready: true });
+
+  await ack(chrome, (await pull())[0], "applied");
+  const revoked = await hold(() => browser(chrome, "revoke", { grantId: grant }));
+  assert.deepEqual(revoked.body, { ready: true });
+  assert.equal((await browser(random(), "wait")).status, 401);
+  assert.equal((await browser(chrome, "wait", { extra: 1 })).status, 400);
+});
+
 test("a second grant cannot see receipts, read pending edits or forge delivery", async () => {
   const env = fixture();
   const alice = await client(env),

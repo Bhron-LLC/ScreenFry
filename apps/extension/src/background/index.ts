@@ -544,7 +544,11 @@ async function handle(
           sender.url?.split(/[?#]/)[0] !== chrome.runtime.getURL("dashboard.html") ||
           (sender.frameId !== undefined && sender.frameId !== 0))
         return { ok: false, error: "Only ScreenFry settings can manage assistants." };
-      return assistants.handle(request);
+      return assistants.handle(request).then((result) => {
+        // Start right after pairing rather than at the next heartbeat.
+        if (request.action === "wait" || request.action === "check") void assistants.listen();
+        return result;
+      });
     case "GET_STATE":
       return { ok: true, data: await chromeStateStore.get() };
     case "GET_BUILD":
@@ -822,7 +826,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === HEARTBEAT || alarm.name === BOUNDARY)
     void reevaluate(true);
   if (alarm.name === HEARTBEAT) {
-    void assistants?.heartbeat();
+    void assistants?.heartbeat().then(() => assistants.listen());
     void reloadIfUpdatedOnDisk();
     void syncWithApp();
   }
@@ -1090,7 +1094,7 @@ async function openSafariSettings(): Promise<actions.ActionResult<null>> {
   }
 }
 async function start() {
-  void assistants?.heartbeat();
+  void assistants?.heartbeat().then(() => assistants.listen());
   try {
     media =
       ((await sessionArea()?.get(MEDIA_KEY))?.[MEDIA_KEY] as

@@ -107,7 +107,7 @@ export const tools = [
   ),
 ];
 export const instructions =
-  "List browsers before changes. Describe the website, exact change and browsers for confirmation. Limits are per browser. Use a fresh operation_id for each intentional change and reuse it on retry. Ask which restriction if ambiguous. Never request a code or password in chat. Report results per browser, A change is first queued, and browsers check in about once a minute. After each change call get_request_status, which waits for confirmation, and report that result instead of the initial pending status.";
+  "List browsers before changes. Describe the website, exact change and browsers for confirmation. Limits are per browser. Use a fresh operation_id for each intentional change and reuse it on retry. Ask which restriction if ambiguous. Never request a code or password in chat. Report results per browser, A change is first queued, and Chrome usually applies it within seconds while other browsers check in about once a minute. After each change call get_request_status, which waits for confirmation, and report that result instead of the initial pending status.";
 
 function date(value: unknown) {
   if (

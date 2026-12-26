@@ -38,6 +38,7 @@ function fixture(browser = "chrome") {
   const create = () => new AssistantClient(ctx, changed, vault);
   const client = create();
   const contains = vi.fn(async () => true);
+  const queryState = vi.fn(async () => "active");
   vi.stubGlobal("__ASSISTANT_ORIGIN__", origin);
   vi.stubGlobal("chrome", {
     runtime: {
@@ -45,6 +46,7 @@ function fixture(browser = "chrome") {
         `${browser === "safari" ? "safari-web" : "chrome"}-extension://test/${path}`,
     },
     permissions: { contains },
+    idle: { queryState },
   });
   const network = vi.fn<typeof fetch>();
   vi.stubGlobal("fetch", network);
@@ -65,6 +67,7 @@ function fixture(browser = "chrome") {
     changed,
     create,
     contains,
+    queryState,
     network,
     reply,
     pair,
@@ -219,6 +222,90 @@ describe("optional assistant delivery in the shared extension background", () =>
     await create().heartbeat();
     expect(network).not.toHaveBeenCalled();
     expect(await vault.read()).toBeUndefined();
+  });
+
+  it("holds a request open in Chrome and applies a prompted change without waiting a minute", async () => {
+    const { client, pair, check, reply, network, minutes, advance, body } = fixture();
+    await client.listen();
+    expect(network).not.toHaveBeenCalled();
+    await pair();
+    reply(pull());
+    await check();
+    network.mockClear();
+    // A quiet hold is followed by another, then a prompt pulls and confirms the change.
+    network.mockImplementationOnce(async () => {
+      advance(24_000);
+      return Response.json({ ready: false });
+    });
+    let release!: (value: Response) => void;
+    network.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    const listening = client.listen();
+    await vi.waitFor(() => expect(network).toHaveBeenCalledTimes(2));
+    await client.listen();
+    expect(network).toHaveBeenCalledTimes(2);
+    expect(body()).toEqual({});
+    // The settings page still answers while the request is held.
+    expect(await client.handle({ type: "ASSISTANT", action: "status" })).toMatchObject({ ok: true });
+    reply(pull([limit(1, 20)]));
+    reply({ ok: true });
+    network.mockResolvedValueOnce(new Response("", { status: 503 }));
+    release(Response.json({ ready: true }));
+    await listening;
+    expect(await minutes()).toBe(20);
+    expect(network.mock.calls.map(([url]) => String(url).split("/").at(-1))).toEqual([
+      "wait",
+      "wait",
+      "pull",
+      "ack",
+      "wait",
+    ]);
+  });
+
+  it("never spins on a held request and leaves the regular check working", async () => {
+    const { client, vault, pair, check, reply, network, queryState, advance } = fixture();
+    await pair();
+    reply(pull());
+    await check();
+    const calls = async () => {
+      await client.listen();
+      const count = network.mock.calls.length;
+      network.mockClear();
+      return count;
+    };
+    network.mockClear();
+    reply({ ready: false }); // Answered at once.
+    expect(await calls()).toBe(1);
+    reply({ error: "unexpected" });
+    expect(await calls()).toBe(1);
+    network.mockResolvedValueOnce(new Response("", { status: 400 })); // An older server.
+    expect(await calls()).toBe(1);
+    expect((await vault.read())?.failures).toBeUndefined();
+    for (let i = 0; i < 3; i++) {
+      reply({ ready: true });
+      reply(pull());
+    }
+    expect(await calls()).toBe(6);
+    queryState.mockResolvedValueOnce("locked");
+    expect(await calls()).toBe(0);
+    reply({ ready: true });
+    network.mockRejectedValueOnce(new Error("offline"));
+    expect(await calls()).toBe(2);
+    expect(await calls()).toBe(0); // Backing off after the failed pull.
+    advance();
+    network.mockResolvedValueOnce(new Response("", { status: 401 }));
+    network.mockResolvedValueOnce(new Response("", { status: 401 }));
+    expect(await calls()).toBe(2);
+    expect(await vault.read()).toBeUndefined();
+  });
+
+  it("leaves Safari on the once-a-minute check", async () => {
+    const { client, pair, check, reply, network } = fixture("safari");
+    await pair();
+    reply(pull());
+    await check();
+    network.mockClear();
+    await client.listen();
+    expect(network).not.toHaveBeenCalled();
   });
 
   it("queues reset behind any in-flight delivery, then forgets the connection", async () => {

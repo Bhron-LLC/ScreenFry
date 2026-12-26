@@ -124,12 +124,12 @@ export function assistantPilot({ session, cdp, evaluate, check, waitFor, open, u
     );
     const limit = async () =>
       (await getState()).rules.find((r) => r.id === "instagram")?.dailyAllowance?.defaultMinutes;
-    async function edit(minutes) {
+    async function edit(minutes, checkNow = true) {
       const { requestId, results } = await (minutes === null
         ? tool("remove_daily_limit", { site: "instagram" })
         : tool("set_daily_limit", { site: "instagram", minutes }));
       if (results[0]?.status !== "pending") throw new Error("Expected pending delivery");
-      await click("Check now");
+      if (checkNow) await click("Check now");
       await waitFor(
         async () =>
           (await tool("get_request_status", { request_id: requestId })).results[0]?.status ===
@@ -147,6 +147,13 @@ export function assistantPilot({ session, cdp, evaluate, check, waitFor, open, u
     await edit(0);
     await waitFor(async () => (await urlOf(tab.id)).includes("blocked.html"), "Instagram enforcement");
     check("a change to zero minutes blocks the open Instagram tab", (await limit()) === 0);
+    // No Check now here: the request Chrome holds open must bring this one.
+    const held = Date.now();
+    await edit(15, false);
+    check(
+      "Chrome picks up a change by itself within 20 seconds",
+      (await limit()) === 15 && Date.now() - held < 20_000,
+    );
     await edit(null);
     const policy = await send({ type: "GET_POLICY", url: "https://instagram.com/direct" });
     check(
