@@ -7,6 +7,7 @@ import { type Env, first, rows, run } from "../src/db.ts";
 
 const issuer = "https://worker.test";
 const google = "https://oauth-redirect.googleusercontent.com/r/our-project";
+const claude = "https://claude.ai/api/mcp/auth_callback";
 const local = "http://127.0.0.1:8222/callback";
 async function devices() {
   const env = fixture();
@@ -70,6 +71,38 @@ test("discovery, redirect allowlists and exact issuer/client/redirect binding", 
     assert.equal(callback.searchParams.get("iss"), issuer);
     assert.equal(callback.searchParams.get("state"), "abc+&/");
   }
+});
+
+test("Claude connects as a public client beside ChatGPT and rotates its refresh token", async () => {
+  const env = await devices();
+  const chatgpt = await pair(env, { chrome: "c" });
+  const { test: flow, client } = await newClient(env, claude);
+  for (const uri of [
+    claude + "/",
+    claude + "?next=other",
+    "https://claude.ai.evil.example/api/mcp/auth_callback",
+  ])
+    assert.equal((await flow.register("none", uri)).status, 400);
+  const { html, approve } = await (await flow.begin(client)).review(await issue(env, "c"));
+  assert.match(html, /Allow Claude to manage restrictions in Chrome\?/);
+  const approval = await approve();
+  assert.ok(approval.headers.get("location")!.startsWith(claude + "?"));
+  const response = await flow.exchange(client, authCode(approval));
+  assert.equal(response.status, 200);
+  const tokens = (await response.json()) as Record<string, string>;
+  assert.ok(await flow.check(tokens.access_token));
+  // A separate assistant's connection on the same browser stays in place.
+  assert.ok(await flow.check(chatgpt.access));
+  const grants = await rows<{ assistant: string }>(env, "SELECT assistant FROM grants ORDER BY assistant");
+  assert.deepEqual(
+    grants.map((g) => g.assistant),
+    ["ChatGPT", "Claude"],
+  );
+  const renewed = await flow.refresh(client, tokens.refresh_token);
+  assert.equal(renewed.status, 200);
+  const next = (await renewed.json()) as Record<string, string>;
+  assert.notEqual(next.refresh_token, tokens.refresh_token);
+  assert.ok(await flow.check(next.access_token));
 });
 
 test("a code preview requires the same browser session, then affirmative consent", async () => {

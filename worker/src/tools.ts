@@ -1,5 +1,5 @@
 import { isChange, sites, type Change } from "../../packages/shared-types/src/assistant.ts";
-import { enqueue, linked, status } from "./delivery.ts";
+import { enqueue, linked, settled, type status } from "./delivery.ts";
 import type { Env } from "./db.ts";
 
 type Fields = Record<string, unknown>;
@@ -72,7 +72,7 @@ export const tools = [
   tool(
     "get_request_status",
     "Check delivery",
-    "Check the last confirmed result per targeted browser. Never report pending as applied.",
+    "Call after every change, before answering. Waits up to 40 seconds for the browser to confirm, then returns the result per browser. If a recent change is still pending, call once more. Never report pending as applied.",
     { request_id: { type: "string", format: "uuid" } },
     ["request_id"],
     true,
@@ -107,7 +107,7 @@ export const tools = [
   ),
 ];
 export const instructions =
-  "List browsers before changes. Describe the website, exact change and browsers for confirmation. Limits are per browser. Use a fresh operation_id for each intentional change and reuse it on retry. Ask which restriction if ambiguous. Never request a code or password in chat. Report results per browser, and check delivery before claiming success.";
+  "List browsers before changes. Describe the website, exact change and browsers for confirmation. Limits are per browser. Use a fresh operation_id for each intentional change and reuse it on retry. Ask which restriction if ambiguous. Never request a code or password in chat. Report results per browser, A change is first queued, and browsers check in about once a minute. After each change call get_request_status, which waits for confirmation, and report that result instead of the initial pending status.";
 
 function date(value: unknown) {
   if (
@@ -145,13 +145,15 @@ function summary(change: Change) {
       : time(block.startMinute) + "–" + time(block.endMinute);
   return "Block " + days + " " + hours + " " + block.timeZone;
 }
-function describe(data: NonNullable<Awaited<ReturnType<typeof status>>>) {
+function describe(data: NonNullable<Awaited<ReturnType<typeof status>>>, queued = false) {
   const meaning: Record<string, string> = {
     password: "Open ScreenFry in this browser, unlock Settings and select AI assistants → Check now.",
     permission: "Allow ScreenFry access to this website in this browser, then check again.",
     conflict:
       "Local edit, conflicting window or different time zone. Check local settings. Nothing changed.",
-    pending: "Waiting for this browser to check in.",
+    pending: queued
+      ? "Queued. Not the final result."
+      : "Not confirmed yet. The browser may be closed, or may apply this at its next check-in.",
     applied: "Applied.",
     superseded: "Replaced by a newer request.",
     disconnected: "Disconnected.",
@@ -160,7 +162,10 @@ function describe(data: NonNullable<Awaited<ReturnType<typeof status>>>) {
   return (
     data.results.map((r) => r.browser + " — " + meaning[r.status]).join("\n") +
     "\nRequest ID " +
-    data.requestId
+    data.requestId +
+    (queued && data.results.some((r) => r.status === "pending")
+      ? "\nCall get_request_status with this ID now. It waits for the browser to confirm."
+      : "")
   );
 }
 function result(text: string, data?: object) {
@@ -183,7 +188,7 @@ export async function callTool(env: Env, grant: string, name: string, args: Fiel
     return result("Linked browsers for this assistant — " + browsers.join(", "), { browsers });
   }
   if (name === "get_request_status") {
-    const data = typeof args.request_id === "string" && (await status(env, grant, args.request_id));
+    const data = typeof args.request_id === "string" && (await settled(env, grant, args.request_id));
     return data
       ? result(describe(data), data)
       : result("No such request for this connection, or the receipt expired.");
@@ -236,5 +241,5 @@ export async function callTool(env: Env, grant: string, name: string, args: Fiel
   const description = queued.retry
     ? "Existing request for this operation ID"
     : change.site + " · " + summary(change);
-  return result(description + "\n" + describe(queued.receipt), queued.receipt);
+  return result(description + "\n" + describe(queued.receipt, true), queued.receipt);
 }

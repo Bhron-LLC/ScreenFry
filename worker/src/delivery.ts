@@ -63,6 +63,30 @@ export async function status(env: Env, grant: string, id: string) {
   return results.length ? { requestId: id, results } : null;
 }
 
+/** Browsers check in about once a minute, so a fresh request is usually confirmed while
+ * the assistant waits here. Older pending work (a closed browser) answers immediately.
+ * Bounded below assistants' request timeouts and D1's queries-per-invocation limit. */
+export async function settled(env: Env, grant: string, id: string) {
+  let receipt = await status(env, grant, id);
+  for (let i = 0; i < 20 && receipt?.results.some((r) => r.status === "pending"); i++) {
+    if (env.WRITES_ENABLED !== "true") break;
+    if (
+      !i &&
+      !(await first(
+        env,
+        "SELECT 1 FROM requests WHERE grant_id=? AND id=? AND created_at>?",
+        grant,
+        id,
+        Date.now() - 150_000,
+      ))
+    )
+      break;
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    receipt = await status(env, grant, id);
+  }
+  return receipt;
+}
+
 export async function linked(env: Env, grant: string) {
   return (
     await rows<{ browser: BrowserKind }>(

@@ -158,6 +158,59 @@ test("operation retries, independent targets, supersession and late acknowledgem
   assert.equal(row, null);
 });
 
+test("a status check waits for a browser that is about to confirm", async (t) => {
+  const { call, pull, ack, chrome } = await client(fixture());
+  const edit = await call("set_daily_limit", limit);
+  const { requestId } = edit.structuredContent;
+  assert.deepEqual(edit.structuredContent.results, [{ browser: "chrome", status: "pending" }]);
+  assert.match(edit.content[0].text, /Call get_request_status/);
+
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let answered = false;
+  const check = call("get_request_status", { request_id: requestId }).finally(() => (answered = true));
+  const advance = async () => {
+    // Let the pending queries finish so the next timer exists before moving the clock.
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(2000);
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  await advance();
+  await advance();
+  assert.equal(answered, false);
+  await ack(chrome, (await pull())[0], "applied");
+  await advance();
+  assert.deepEqual((await check).structuredContent.results, [{ browser: "chrome", status: "applied" }]);
+});
+
+test("a status check stops waiting when a browser stays away or edits are paused", async (t) => {
+  const env = fixture();
+  const { call } = await client(env);
+  const { requestId } = (await call("set_daily_limit", limit)).structuredContent;
+  const args = { request_id: requestId };
+  const pending = [{ browser: "chrome", status: "pending" }];
+
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let answered = false;
+  const check = call("get_request_status", args).finally(() => (answered = true));
+  let waits = 0;
+  for (; !answered && waits < 30; waits++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(2000);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.ok(waits >= 20 && waits <= 21, `stopped after ${waits} waits`);
+  const late = await check;
+  assert.deepEqual(late.structuredContent.results, pending);
+  assert.match(late.content[0].text, /Not confirmed yet/);
+
+  // With the clock frozen, these only finish if they answer without waiting.
+  env.WRITES_ENABLED = "false";
+  assert.deepEqual((await call("get_request_status", args)).structuredContent.results, pending);
+  env.WRITES_ENABLED = "true";
+  await run(env, "UPDATE requests SET created_at=?", Date.now() - 200_000);
+  assert.deepEqual((await call("get_request_status", args)).structuredContent.results, pending);
+});
+
 test("a second grant cannot see receipts, read pending edits or forge delivery", async () => {
   const env = fixture();
   const alice = await client(env),

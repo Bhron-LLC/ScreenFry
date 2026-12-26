@@ -14,7 +14,7 @@ export function assistantPilot({ session, cdp, evaluate, check, waitFor, open, u
   const env = fixture();
   // Handle the synthetic redirect in memory. Never send the code to the assistant.
   const transport = (request) => live
-    ? fetch(request, { redirect: "manual", signal: AbortSignal.timeout(10000) })
+    ? fetch(request, { redirect: "manual", signal: AbortSignal.timeout(50000) })
     : worker.fetch(request, env);
   const flow = oauthFlow(transport, origin);
   let requests = 0;

@@ -4,6 +4,8 @@ import { type Env, first, hash, json, random, rateLimit, rows, run } from "./db.
 // No client-supplied names, logos, URLs or browser labels are rendered.
 const SCOPE = "screenfry:manage";
 const OPENAI = "https://chatgpt.com/connector_platform_oauth_redirect";
+// Claude on the web, desktop and mobile. Claude Code uses a local port and is not accepted.
+const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
 const MINUTE = 60_000,
   ACCESS = 60 * MINUTE,
   IDLE = 90 * 24 * ACCESS;
@@ -11,11 +13,12 @@ const METHODS = ["none", "client_secret_post", "client_secret_basic"];
 const GRANTS = ["authorization_code", "refresh_token"];
 type Client = { id: string; redirect: string; method: string };
 type Flow = { redirect: string; state: string; first_hash: string | null; second_hash: string | null };
-type Assistant = "ChatGPT" | "Gemini" | "Test client";
+type Assistant = "ChatGPT" | "Claude" | "Gemini" | "Test client";
 const failure = (error = "invalid_request", status = 400) => json({ error }, status);
 
 function assistant(env: Env, uri: unknown): Assistant | null {
   if (uri === OPENAI) return "ChatGPT";
+  if (uri === CLAUDE) return "Claude";
   if (typeof uri !== "string") return null;
   // These hostnames are shared by many Google developer projects. Pin the
   // exact callback for this integration in addition to checking the host.

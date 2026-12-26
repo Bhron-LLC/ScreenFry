@@ -17,6 +17,7 @@ type Vault = NonNullable<ConstructorParameters<typeof AssistantClient>[2]>;
 type RequestStatus = { requestId: string; results: { browser: BrowserKind; status: string }[] };
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -110,7 +111,18 @@ async function connect(twoBrowsers = true) {
     return message.result.structuredContent;
   }
   async function statuses(request: RequestStatus) {
-    const { results } = await call("get_request_status", { request_id: request.requestId });
+    // The Worker waits for pending browsers. Skip that wait without moving the test's clock.
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    let answered = false;
+    const check = call("get_request_status", { request_id: request.requestId }).finally(
+      () => (answered = true),
+    );
+    while (!answered) {
+      await new Promise((resolve) => setImmediate(resolve));
+      vi.advanceTimersByTime(2000);
+    }
+    vi.useRealTimers();
+    const { results } = await check;
     return Object.fromEntries(results.map(({ browser, status }) => [browser, status]));
   }
   return {
