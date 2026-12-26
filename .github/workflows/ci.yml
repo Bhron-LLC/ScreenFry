@@ -37,6 +37,29 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
           SCREENFRY_MCP_ORIGIN: https://screenfry-mcp.test.workers.dev
 
+  worker:
+    name: Worker and local D1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm run deploy -- --dry-run
+      - run: npx --yes wrangler@4.176.0 d1 migrations apply DB --local -y
+      - name: Exercise the Worker with synthetic identities on loopback only
+        run: |
+          npx --yes wrangler@4.176.0 dev --local --ip 127.0.0.1 --port 8787 > /dev/null 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          node test/runtime.mjs
+
   safari:
     name: Unsigned Safari build
     runs-on: macos-latest

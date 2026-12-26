@@ -16,9 +16,9 @@ export function Assistants({ protectedSettings }: { protectedSettings: boolean }
   const perform = useCallback(async (request: AssistantRequest) => {
     if (active.current) return;
     active.current = true;
+    setBusy(true);
     const passive = request.action === "status" || request.action === "wait";
     if (!passive) {
-      setBusy(true);
       setNote("");
       setError("");
     }

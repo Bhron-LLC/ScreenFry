@@ -14,6 +14,8 @@ export interface Env {
   WRITES_ENABLED?: string;
   TEST_REDIRECT_URI?: string;
   GEMINI_REDIRECT_URI?: string;
+  OPENAI_APPS_CHALLENGE?: string;
+  GOOGLE_CONNECTED_APPS?: string;
 }
 export function first<T>(env: Env, sql: string, ...args: Bind[]) {
   return env.DB.prepare(sql).bind(...args).first<T>();

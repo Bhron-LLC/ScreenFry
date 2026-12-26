@@ -43,7 +43,7 @@ const fail = (error: string): ActionResult<never> => ({ ok: false, error });
 export async function protectedUpdate(
   ctx: ActionContext,
   mutate: (state: AppState) => AppState | Promise<AppState>,
-  source: "local" | "delivery" = "local",
+  source: "local" | "delivery" | "reset" = "local",
 ): Promise<ActionResult<AppState>> {
   let denied: { error: string; cooldownUntil?: number } | undefined;
   const result = await ctx.store.update(async (state) => {
@@ -436,7 +436,7 @@ export const resetAll = (ctx: ActionContext) =>
   protectedUpdate(ctx, (s) => ({
     ...createDefaultState(s.protection.browser),
     protection: s.protection,
-  }));
+  }), "reset");
 export function exportData(state: AppState): Record<string, unknown> {
   const {
     settingsPassword: _password,

@@ -546,11 +546,11 @@ export function windowConflicts(
     if (!sites.length) continue;
     const once = window.once ?? other.once;
     if (once) {
-      // Check actual instants (including both runs of a repeated DST hour). One week
-      // plus a day covers the full weekly pattern even across a clock change.
+      // Check real instants, including both runs of a repeated hour. A weekly slot
+      // can be skipped on a spring clock change, so allow for a second occurrence.
       if (once.endAt <= now) continue;
       const weekly = window.once ? other : window;
-      const until = Math.min(once.endAt, once.startAt + HORIZON);
+      const until = Math.min(once.endAt, once.startAt + 15 * DAY_MS);
       for (let t = Math.floor(once.startAt / MINUTE) * MINUTE; t < until; t += MINUTE) {
         const date = new Date(t);
         if (isScheduleActive(weekly, date)) {

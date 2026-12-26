@@ -1,5 +1,5 @@
 import * as actions from "@core/actions";
-import { AssistantClient } from "./assistant";
+import { AssistantClient, eraseAssistantStorage } from "./assistant";
 /** Set by Vite: the version this code was built as. */
 declare const __CODE_VERSION__: string;
 declare const __ASSISTANT_ORIGIN__: string;
@@ -938,6 +938,7 @@ async function resetEverything(
     ? await assistants.reset(() => actions.resetAll(auth))
     : await actions.resetAll(auth);
   if (r.ok) {
+    if (!assistants) await eraseAssistantStorage().catch(() => undefined);
     await chrome.storage.local.remove(EXTRA_KEYS).catch(() => undefined);
     await settingsChanged();
     void refreshActiveSite(
@@ -999,7 +1000,8 @@ async function exchangeWithApp() {
     const reply = await sendToApp();
     if (reply?.erase === true || (reply?.uninstall === true && browser === "chrome")) {
       erased = true;
-      await assistants?.reset(async () => ({ ok: true })).catch(() => undefined);
+      if (assistants) await assistants.reset(async () => ({ ok: true })).catch(() => undefined);
+      else await eraseAssistantStorage().catch(() => undefined);
       await chrome.storage.local.clear().catch(() => undefined);
       await sessionArea()?.clear().catch(() => undefined);
       await chrome.declarativeNetRequest

@@ -11,3 +11,10 @@ xcuserdata/
 
 # Local diagnostic exports can contain machine identifiers and user paths.
 /screenfry-crash*.txt
+
+# Cloudflare local state and generated deployment bindings
+/worker/.wrangler/
+/worker/.dev.vars*
+/worker/.env*
+/worker/wrangler.remote.json
+/.wrangler/

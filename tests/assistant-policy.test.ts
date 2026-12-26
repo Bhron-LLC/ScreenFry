@@ -83,6 +83,9 @@ describe("assistant changes in the serialized local settings store", () => {
     expect(after.rules.filter((r) => r.id !== "instagram")).toEqual(before.rules.filter((r) => r.id !== "instagram"));
     expect((await rule()).showTimer).toBe(true);
     expect(actions.exportData(after)).not.toHaveProperty("restrictionEdits");
+    await apply(limit(20));
+    await actions.resetAll(ctx);
+    expect(await ctx.store.get()).not.toHaveProperty("restrictionEdits");
   });
 
   it("saves a receipt with the edit, ignores duplicates after restart and rejects older deliveries", async () => {

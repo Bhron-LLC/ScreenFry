@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import worker from "../src/index.ts";
+import { first, random, run, type Env } from "../src/db.ts";
+import { retention } from "../src/delivery.ts";
+import { pair } from "./auth-fixture.ts";
+import { fixture } from "./fixture.ts";
+import type { Delivery } from "../../packages/shared-types/src/assistant.ts";
+
+const base = "https://worker.test";
+const limit = {site:"instagram",minutes:20};
+function post(env: Env, path: string, token: string, body: unknown, headers = {}) {
+  return worker.fetch(new Request(base + path, {method:"POST",
+    headers: {Authorization:"Bearer " + token,"Content-Type":"application/json",...headers},
+    body:JSON.stringify(body)}),env);
+}
+async function client(env: Env, two = false) {
+  const chrome = random(), safari = random();
+  const browser = (token: string, action: string, args: object = {}) =>
+    post(env,"/v1/browser/" + action,token,args);
+  async function code(browserToken: string, kind: string) {
+    const response = await browser(browserToken,"pair",{browser:kind});
+    assert.equal(response.status,200);
+    return (await response.json() as {code:string}).code;
+  }
+  const {access,grant} = await pair(env,{},base,{
+    chrome:await code(chrome,"chrome"), safari:two ? await code(safari,"safari") : undefined,
+  });
+  let id = 0;
+  const rpc = (method: string, params: object = {}, headers = {}) =>
+    post(env,"/mcp",access,{jsonrpc:"2.0",id:++id,method,params},headers);
+  async function call(name: string, args: object = {}) {
+    const response = await rpc("tools/call",{name,arguments:args});
+    assert.equal(response.status,200);
+    const {result} = await response.json() as {result:{
+      isError?:boolean; content:{text:string}[];
+      structuredContent:{requestId:string;results:{browser:string;status:string}[];browsers:string[]}
+    }};
+    return result;
+  }
+  const pull = async (token = chrome) => {
+    const response = await browser(token,"pull");
+    assert.equal(response.status,200);
+    return (await response.json() as {changes:Delivery[]}).changes;
+  };
+  const ack = (token: string,{revision,requestId}: Delivery,status: string) =>
+    browser(token,"ack",{revision,requestId,status});
+  return {chrome,safari,grant,browser,rpc,call,pull,ack};
+}
+
+test("Streamable HTTP authenticates discovery and tools, rejects cross-origin and malformed inputs",async () => {
+  const env = fixture();
+  const challenge = await worker.fetch(new Request(base+"/mcp"),env);
+  assert.equal(challenge.status,401);
+  assert.match(challenge.headers.get("www-authenticate")!,/oauth-protected-resource\/mcp/);
+  assert.equal((await worker.fetch(new Request("http://example.org/mcp"),env)).status,400);
+  const {rpc,chrome} = await client(env);
+  assert.equal((await post(env,"/mcp",chrome,{})).status,401);
+  assert.equal((await rpc("tools/list",{},{origin:"https://untrusted.test"})).status,403);
+  assert.equal((await rpc("tools/list",{padding:"x".repeat(16400)})).status,413);
+  assert.equal((await rpc("tools/list",{},{"Mcp-Method":"tools/call"})).status,400);
+  const initialized = await rpc("initialize",{protocolVersion:"2025-06-18"});
+  assert.match(await initialized.text(),/"protocolVersion":"2025-06-18"/);
+  const version = "2026-07-28";
+  const modern = await rpc("server/discover",{_meta:{"io.modelcontextprotocol/protocolVersion":version,
+    "io.modelcontextprotocol/clientInfo":{name:"test",version:"1"},"io.modelcontextprotocol/clientCapabilities":{}}},
+    {"MCP-Protocol-Version":version,"Mcp-Method":"server/discover"});
+  assert.match(await modern.text(),/"supportedVersions"/);
+  const {result} = await (await rpc("tools/list")).json() as {result:{tools:{name:string}[]}};
+  assert.deepEqual(result.tools.map(t=>t.name),["list_browsers","get_request_status",
+    "set_daily_limit","remove_daily_limit","set_block_schedule","remove_block_schedule"]);
+});
+
+test("missing targets and ambiguous or malformed changes never edit a different browser",async () => {
+  const {call,pull} = await client(fixture());
+  for (const browser of ["both","safari","firefox",""]) {
+    const response = await call("set_daily_limit",{...limit,browser});
+    assert.ok(response.isError);
+    if (browser === "safari") assert.match(response.content[0].text,/connect/i);
+  }
+  for (const args of [{...limit,site:"elsewhere"},{...limit,password:"refused"},
+      ...[-1,1.25,1441,null,"20"].map(minutes=>({...limit,minutes}))])
+    assert.ok((await call("set_daily_limit",args)).isError);
+  const days = {site:"x",days:[1,2,3],start_minute:540,end_minute:1020};
+  for (const args of [days,{...days,time_zone:"not-a-zone"},{...days,time_zone:"UTC",days:[1,1]},
+    {...days,time_zone:"UTC",end_at:"2099-01-01T12:00:00Z"},
+    {site:"x",start_at:"2099-02-31T13:00:00Z",end_at:"2099-03-04T13:00:00Z"}])
+    assert.ok((await call("set_block_schedule",args)).isError);
+  assert.deepEqual(await pull(),[]);
+});
+
+test("operation retries, independent targets, supersession and late acknowledgements",async () => {
+  const env = fixture();
+  const {pull,call,ack,chrome,safari} = await client(env,true);
+  const args = {...limit,browser:"both",operation_id:crypto.randomUUID()};
+  const old = (await call("set_daily_limit",args)).structuredContent;
+  const [original] = await pull();
+  await ack(safari,original,"password");
+  const latest = (await call("remove_daily_limit",{site:limit.site,browser:"safari"})).structuredContent;
+  await ack(safari,original,"applied");
+  const retry = (await call("set_daily_limit",args)).structuredContent;
+  assert.equal(old.requestId,retry.requestId);
+  assert.deepEqual(retry.results,[{browser:"chrome",status:"pending"},{browser:"safari",status:"superseded"}]);
+  assert.equal((await pull(safari))[0].requestId,latest.requestId);
+  await ack(chrome,original,"applied");
+  await ack(chrome,original,"password");
+  assert.deepEqual(await pull(),[]);
+  const row = await first(env,`SELECT 1 FROM deliveries WHERE revision=? AND
+    (payload IS NOT NULL OR installation_id IS NOT NULL OR restriction IS NOT NULL OR expires_at IS NOT NULL)`,
+    original.revision);
+  assert.equal(row,null);
+});
+
+test("a second grant cannot see receipts, read pending edits or forge delivery",async () => {
+  const env = fixture();
+  const alice = await client(env), bob = await client(env);
+  const {requestId} = (await alice.call("set_daily_limit",limit)).structuredContent;
+  const [change] = await alice.pull();
+  assert.deepEqual(await bob.pull(),[]);
+  await bob.ack(bob.chrome,change,"applied");
+  await bob.browser(bob.chrome,"revoke",{grantId:alice.grant});
+  assert.deepEqual(await alice.pull(),[change]);
+  assert.ok((await bob.call("get_request_status",{request_id:requestId})).isError);
+  assert.equal((await bob.browser(random(),"pull")).status,401);
+  assert.equal((await bob.browser(bob.chrome,"pair",{browser:"safari"})).status,400);
+});
+
+test("revocation, pause, unavailable host access, expiry and retention",async () => {
+  const env = fixture();
+  const {call,pull,ack,browser,chrome,safari,grant} = await client(env,true);
+  const {requestId} = (await call("set_daily_limit",limit)).structuredContent;
+  await ack(chrome,(await pull())[0],"permission");
+  await browser(safari,"revoke",{grantId:grant});
+  assert.deepEqual(await pull(safari),[]);
+  env.WRITES_ENABLED="false";
+  assert.deepEqual(await pull(),[]);
+  assert.ok((await call("remove_daily_limit",{site:limit.site})).isError);
+  const recent = (await call("get_request_status",{request_id:requestId})).structuredContent;
+  assert.deepEqual(recent.results,[{browser:"chrome",status:"permission"},{browser:"safari",status:"disconnected"}]);
+  env.WRITES_ENABLED="true";
+  assert.equal((await pull()).length,1);
+  await run(env,"UPDATE deliveries SET expires_at=1 WHERE installation_id IS NOT NULL");
+  await worker.scheduled({},env);
+  assert.equal(await first(env,"SELECT 1 FROM deliveries WHERE payload IS NOT NULL"),null);
+  await run(env,"UPDATE requests SET created_at=?",Date.now()-retention-1);
+  await worker.scheduled({},env);
+  assert.equal(await first(env,"SELECT 1 FROM requests"),null);
+  assert.equal(await first(env,"SELECT 1 FROM deliveries"),null);
+});

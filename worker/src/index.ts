@@ -81,6 +81,10 @@ async function route(request: Request, env: Env) {
     }
     request = new Request(request.url, {method:request.method,headers:request.headers,body:bytes.subarray(0,n)});
   }
+  if (request.method === "GET" && pathname === "/.well-known/openai-apps-challenge" && env.OPENAI_APPS_CHALLENGE)
+    return new Response(env.OPENAI_APPS_CHALLENGE, {headers:{"Content-Type":"text/plain","Cache-Control":"no-store"}});
+  if (request.method === "GET" && pathname === "/.well-known/google-connected-apps" && env.GOOGLE_CONNECTED_APPS)
+    return json(JSON.parse(env.GOOGLE_CONNECTED_APPS));
   if (pathname === "/mcp") return mcp(request,env,origin);
   if (pathname.startsWith("/v1/browser/")) return browser(request,env,pathname.slice("/v1/browser/".length));
   if (pathname === "/" && request.method === "GET")

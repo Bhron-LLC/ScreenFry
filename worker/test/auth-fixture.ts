@@ -8,8 +8,14 @@ type Browsers = {chrome?: string; safari?: string};
 type Fields = Record<string, string>;
 
 export function oauth(env: Env, issuer = "https://worker.test", redirect = CHATGPT) {
+  const check = (access: string, audience = issuer + "/mcp") =>
+    authenticate(new Request(audience, {headers: {authorization: "Bearer " + access}}), env);
+  return { ...oauthFlow(request => worker.fetch(request, env), issuer, redirect), check };
+}
+
+export function oauthFlow(transport: (request: Request) => Promise<Response>, issuer: string, redirect = CHATGPT) {
   const resource = issuer + "/mcp";
-  const send = (path: string, options?: RequestInit) => worker.fetch(new Request(issuer + path, options), env);
+  const send = (path: string, options?: RequestInit) => transport(new Request(issuer + path, options));
   const post = (path: string, data: Fields, headers: Fields = {}) =>
     send(path, {method: "POST", headers, body: new URLSearchParams(data)});
   const register = (method = "none", uri = redirect) => send("/register", {
@@ -50,9 +56,7 @@ export function oauth(env: Env, issuer = "https://worker.test", redirect = CHATG
   }
   const refresh = (client: string, token: string, fields: Fields = {}) =>
     post("/token", { grant_type: "refresh_token", client_id: client, refresh_token: token, resource, ...fields });
-  const check = (access: string, audience = resource) =>
-    authenticate(new Request(audience, {headers: {authorization: "Bearer " + access}}), env);
-  return {register, start, begin, exchange, refresh, check, send, post, verifier};
+  return {register, start, begin, exchange, refresh, send, post, verifier};
 }
 
 function nonce(html: string) {

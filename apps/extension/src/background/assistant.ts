@@ -23,6 +23,16 @@ interface Vault {
   read(): Promise<Installation | undefined>;
   write(value?: Installation): Promise<void>;
 }
+const database = "screenfry-assistants";
+
+/** A reset from a regular build must also forget a previous pilot connection. */
+export function eraseAssistantStorage(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const deletion = indexedDB.deleteDatabase(database);
+    deletion.onsuccess = () => resolve();
+    deletion.onerror = () => reject(deletion.error);
+  });
+}
 
 // chrome.storage.local broadcasts each write to content scripts. Keep this secret
 // in the extension's own IndexedDB instead. Neither share codes nor the Mac bridge
@@ -32,7 +42,7 @@ function transaction<T>(
   use: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
-    const db = indexedDB.open("screenfry-assistants", 1);
+    const db = indexedDB.open(database, 1);
     db.onupgradeneeded = () => db.result.createObjectStore("installation");
     db.onerror = () => reject(db.error);
     db.onsuccess = () => {
@@ -48,7 +58,7 @@ const vault: Vault = {
   read: () => transaction("readonly", (s) => s.get(__ASSISTANT_ORIGIN__)),
   async write(value) {
     if (value) await transaction("readwrite", (s) => s.put(value, __ASSISTANT_ORIGIN__));
-    else await transaction("readwrite", (s) => s.delete(__ASSISTANT_ORIGIN__));
+    else await eraseAssistantStorage();
   },
 };
 function newToken() {
@@ -147,7 +157,7 @@ export class AssistantClient {
   async reset<T extends { ok: boolean }>(reset: () => Promise<T>) {
     return this.serialize(async () => {
       const result = await reset();
-      if (result.ok) await this.disconnect();
+      if (result.ok) await this.disconnect(true);
       return result;
     });
   }
@@ -200,11 +210,11 @@ export class AssistantClient {
     }).catch(() => ({ ok: false, error: unavailable }));
   }
 
-  private async disconnect(): Promise<AssistantStatus> {
+  private async disconnect(reset = false): Promise<AssistantStatus> {
     const link = await this.storage.read();
-    if (!link) return view();
     // Stop locally first, including when offline. Never retain a token to retry.
-    await this.storage.write();
+    if (link || reset) await this.storage.write();
+    if (!link) return view();
     try {
       const reply = await post("disconnect", link.token);
       if (reply.ok !== true) throw new Error(unavailable);
@@ -237,8 +247,9 @@ export class AssistantClient {
       const next: Installation = { token: link.token, grants, expiresAt, nextCheck: now + 45_000 };
       const receipts = [];
       let conflict = false;
-      for (const item of deliveries) {
-        const status = await hasAccess(item.change.site)
+      const access = await Promise.all(deliveries.map((item) => hasAccess(item.change.site)));
+      for (const [index, item] of deliveries.entries()) {
+        const status = access[index]
           ? await applyDelivery(context, item) : "permission";
         if (status === "applied") applied.push(item.change.site);
         if (status === "permission") next.permission = true;
