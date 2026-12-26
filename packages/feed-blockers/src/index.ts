@@ -3,7 +3,7 @@
  * Button labels/grouping follow observed SocialFocus behavior; its source/assets are not used.
  */
 import type { FeedSettings, FeedSite } from "@shared/index";
-import { hostMatchesDomain } from "@core/domains";
+import { hostMatchesDomain } from "../../core/src/domains.ts";
 export interface FeedElement {
   label: string;
   group: string;

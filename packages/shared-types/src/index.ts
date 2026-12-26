@@ -23,6 +23,8 @@ export interface WeeklySchedule {
   endMinute: number;
 }
 export interface AccessWindow extends WeeklySchedule {
+  /** When present, this block runs once between absolute instants, never weekly. */
+  once?: { startAt: number; endAt: number };
   label: string;
   enabled: boolean;
   domains: string[];
@@ -136,6 +138,11 @@ export interface ProtectionStatus {
 }
 export interface AppState {
   schemaVersion: 3;
+  /** Local edit clocks and last delivery results, one per site and restriction, never shared. */
+  restrictionEdits?: Record<string, {
+    localAt?: number;
+    receipt?: { revision: number; result: "applied" | "expired" | "conflict" };
+  }>;
   onboardingComplete: boolean;
   settingsPassword?: PasswordVerifier;
   passwordAttempts: PasswordAttempts;

@@ -8,7 +8,9 @@ import { confirmLoosen } from "../ui/ConfirmLoosen";
 import { passwordGate } from "../ui/PasswordPrompt";
 import { PrivateAccessGuide } from "../ui/PrivateAccessGuide";
 import { clearTimeFormatPreference } from "../ui/TimePicker";
+import { Assistants } from "./Assistants";
 import type { Notice } from "./index";
+declare const __ASSISTANT_ORIGIN__: string;
 export function Settings({
   state,
   onState,
@@ -145,6 +147,7 @@ export function Settings({
           </button>
         )}
       </section>
+      {__ASSISTANT_ORIGIN__ && <Assistants protectedSettings={Boolean(state.settingsPassword)} />}
       <section className="card settings-block">
         <h2>Website controls</h2>
         <div className="setting-row">
@@ -242,7 +245,9 @@ export function Settings({
         <h2>Restore defaults</h2>
         <p className="muted">
           Erase everything ScreenFry keeps in this browser: websites, limits,
-          windows, feed blocking, usage and the settings password. ScreenFry
+          windows, feed blocking, usage and the settings password.{" "}
+          {__ASSISTANT_ORIGIN__ && "This disconnects any linked assistants in this browser. "}
+          ScreenFry
           starts over as if it were just installed. Other browsers keep their
           own settings; the ScreenFry app can reset all of them at once.
         </p>

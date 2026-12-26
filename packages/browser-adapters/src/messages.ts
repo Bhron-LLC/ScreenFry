@@ -1,5 +1,21 @@
 import type { AccessWindow, EarnGoal, FeedSettings, WebsiteRule } from "@shared/index";
+export type AssistantRequest = { type: "ASSISTANT" } & (
+  | { action: "pair" | "status" | "check" | "wait" | "disconnect" }
+  | { action: "revoke"; grantId: string }
+);
+/** Redacted dashboard view. The code is returned only to the tab that requested it. */
+export interface AssistantStatus {
+  grants: { id: string; assistant: string }[];
+  code?: string;
+  expiresAt?: number;
+  password?: boolean;
+  permission?: boolean;
+  offline?: boolean;
+  conflict?: boolean;
+  applied?: number;
+}
 export type Request = (
+  | AssistantRequest
   | { type: "GET_STATE" }
   /** The version the running background was built as (0.7.7 on). */
   | { type: "GET_BUILD" }

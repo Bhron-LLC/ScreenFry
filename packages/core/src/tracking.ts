@@ -106,7 +106,7 @@ function creditSlice(
     }
     // Fry Time with nothing to lift (no filters on) uses none of its minutes.
     if (fryTimeHasEffect(state, url, at))
-      for (const w of freeWindowsFor(state, url))
+      for (const w of freeWindowsFor(state, url, at))
         if (isScheduleActive(w, new Date(at)))
         freeWindows.set(fryUsageKey(w, fryKeyFor(w, url)), { window: w, url });
   }

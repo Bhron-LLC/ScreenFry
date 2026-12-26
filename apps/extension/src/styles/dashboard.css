@@ -499,6 +499,25 @@
 .setting-row .button {
   flex: none;
 }
+#assistants summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+#assistants .setting-row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-code {
+  padding: 10px 14px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  user-select: all;
+}
+.assistant-actions {
+  margin-top: 14px;
+}
 .password-form {
   display: grid;
   gap: 14px;

@@ -1,5 +1,7 @@
 // Guards build invariants that break the extension silently if violated.
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+
+import { assistantOrigin } from "./assistant-origin.mjs";
 
 const dist = new URL("../dist/chrome/", import.meta.url);
 const read = (path) => readFileSync(new URL(path, dist), "utf8");
@@ -57,16 +59,29 @@ if (
   /^export\s/m.test(content)
 )
   errors.push("content.js must be a classic script without import/export");
-// The only allowed fetches read ScreenFry's own packaged manifest.json and build.json (local
-// extension files) to notice a newer build on disk; anything else would be a network request.
+// Only the shared background can read packaged build metadata. A pilot can also
+// POST to its single compile-time origin. Check chunks too, not just entry points.
 const ownManifestRead = /\bfetch\(\s*chrome\.runtime\.getURL\(\s*["'`](?:manifest|build)\.json["'`]\s*\)/g;
-if (
-  /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(
-    (read(manifest.background.service_worker) + content).replace(ownManifestRead, ""),
-  )
-)
-  errors.push("background/content must not make network requests");
-
+const network = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/;
+let remoteCalls = 0;
+for (const file of readdirSync(new URL("assets/", dist)).filter(f => f.endsWith(".js"))) {
+  const path = "assets/" + file;
+  let source = read(path);
+  if (path === manifest.background.service_worker) {
+    source = source.replace(ownManifestRead, "");
+    if (assistantOrigin) {
+      source = source.replace(/\bfetch\((["'`])([^"'`]+)\1\+[\w$]+,\{method:(["'`])POST\3,credentials:(["'`])omit\4,redirect:(["'`])error\5/g,
+        (call, _quote, url) => {
+          if (url !== assistantOrigin + "/v1/browser/") return call;
+          remoteCalls++;
+          return "";
+        });
+    }
+  }
+  if (network.test(source)) errors.push("Unexpected network access in " + path);
+}
+if (remoteCalls !== Number(Boolean(assistantOrigin)))
+  errors.push("Unexpected number of assistant network calls");
 if (errors.length) {
   console.error(`Build verification failed:\n- ${errors.join("\n- ")}`);
   process.exit(1);

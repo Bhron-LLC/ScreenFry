@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { assistantOrigin } from './scripts/assistant-origin.mjs';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -15,8 +16,9 @@ export default defineConfig({
   resolve: { alias },
   // The version this code was built as, so the background can tell when Chrome runs older
   // code than its manifest says (it kept a stale service worker after an update).
-  define: { __CODE_VERSION__: JSON.stringify(version) },
+  define: { __CODE_VERSION__: JSON.stringify(version), __ASSISTANT_ORIGIN__: JSON.stringify(assistantOrigin) },
   build: {
+    modulePreload: { polyfill: false },
     outDir,
     emptyOutDir: true,
     target: 'es2022',

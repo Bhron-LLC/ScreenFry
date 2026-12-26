@@ -1,0 +1,101 @@
+import { isChange, sites } from "../../packages/shared-types/src/assistant.ts";
+import { enqueue, linked, status } from "./delivery.ts";
+import type { Env } from "./db.ts";
+
+type Fields = Record<string, unknown>;
+const operation = { type: "string", pattern: "^[a-zA-Z0-9_-]{8,128}$",
+  description: "Optional unique operation ID. Reuse only to retry this exact edit." };
+const edit = {
+  site: { type: "string", enum: sites },
+  browser: { type: "string", enum: ["all","chrome","safari","both"], default: "all",
+    description: "Default all linked browsers. Use both if Chrome AND Safari were explicitly requested." },
+  operation_id: operation,
+};
+const minutes = { type: "integer", minimum: 0, maximum: 1440 };
+const instant = { type:"string", format:"date-time", description:"ISO timestamp with explicit offset or Z." };
+const weekly = {
+  days: { type: "array", minItems:1, maxItems:7, uniqueItems:true,
+    items:{type:"integer",minimum:0,maximum:6}, description:"Weekdays starting with Sunday = 0." },
+  start_minute: { ...minutes, maximum:1439, description:"Minutes after local midnight." },
+  end_minute: { ...minutes, description:"Exclusive. Earlier means overnight. Equal means all day." },
+  time_zone: { type:"string", description:"IANA time zone matching the browser's local clock." },
+};
+function tool(name: string, title: string, description: string, properties: Fields,
+              required: string[], readOnlyHint = false) {
+  return { name, title, description,
+    annotations: { readOnlyHint, destructiveHint: !readOnlyHint, openWorldHint: false,
+      idempotentHint: readOnlyHint },
+    securitySchemes: [{type:"oauth2", scopes:["screenfry:manage"]}],
+    inputSchema: {type:"object",properties,required,additionalProperties:false} };
+}
+export const tools = [
+  tool("list_browsers","List linked browsers","Only browsers linked to this assistant. No usage or settings.",{},[],true),
+  tool("get_request_status","Check delivery","Check the last confirmed result per targeted browser. Never report pending as applied.",
+    {request_id:{type:"string",format:"uuid"}},["request_id"],true),
+  tool("set_daily_limit","Set a daily website limit",
+    "Set or replace a daily limit in minutes per browser, counted separately. Zero blocks all day. Keeps time already used.",
+    {...edit,minutes},["site","minutes"]),
+  tool("remove_daily_limit","Remove a daily website limit",
+    "Remove only the daily limit, preserving all other rules. Clarify ambiguous unblock requests first.",edit,["site"]),
+  tool("set_block_schedule","Schedule a website block",
+    "Set or replace this site's one assistant block. For weekly blocks provide days, start_minute, end_minute and time_zone. For one-time blocks provide only start_at and end_at with offsets. Ask for missing work hours, days or zone.",
+    {...edit,...weekly,start_at:instant,end_at:instant},["site"]),
+  tool("remove_block_schedule","Remove a scheduled website block",
+    "Remove only this site's assistant block. Manually created windows and daily limits remain. Clarify ambiguous requests first.",edit,["site"]),
+];
+export const instructions = "List browsers before changes. Describe the website, exact change and browsers for confirmation. Limits are per browser. Ask which restriction if ambiguous. Never request a code or password in chat. Report results per browser, and check delivery before claiming success.";
+
+function date(value: unknown) {
+  if (typeof value !== "string" ||
+    !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value)) return NaN;
+  const day = value.slice(0,10);
+  return Number.isFinite(Date.parse(day)) && new Date(day).toISOString().startsWith(day)
+    ? Date.parse(value) : NaN;
+}
+function describe(data: NonNullable<Awaited<ReturnType<typeof status>>>) {
+  const meaning: Record<string,string> = {
+    password: "Open ScreenFry in this browser, unlock Settings and select AI assistants → Check now.",
+    permission: "Allow ScreenFry access to this website in this browser, then check again.",
+    conflict: "Local edit, conflicting window or different time zone. Check local settings. Nothing changed.",
+    pending: "Waiting for this browser to check in.", applied: "Applied.",
+    superseded: "Replaced by a newer request.", disconnected: "Disconnected.", expired: "Expired.",
+  };
+  return data.results.map(r => r.browser + " — " + meaning[r.status]).join("\n") + "\nRequest ID " + data.requestId;
+}
+function result(text: string, data?: object) {
+  return {content:[{type:"text",text}], ...(data ? {structuredContent:data} : {isError:true})};
+}
+
+export async function callTool(env: Env, grant: string, name: string, args: Fields) {
+  const schema = tools.find(t => t.name === name)?.inputSchema;
+  if (!schema || Object.keys(args).some(k => !Object.hasOwn(schema.properties,k)) ||
+      schema.required.some(k => !Object.hasOwn(args,k))) return result("Missing or unknown arguments. No changes made.");
+  if (name === "list_browsers") {
+    const browsers = await linked(env,grant);
+    return result("Linked browsers for this assistant — " + browsers.join(", "), {browsers});
+  }
+  if (name === "get_request_status") {
+    const data = typeof args.request_id === "string" && await status(env,grant,args.request_id);
+    return data ? result(describe(data), data) : result("No such request for this connection, or the receipt expired.");
+  }
+  if (env.WRITES_ENABLED !== "true") return result("Remote changes are paused. Local restrictions still work.");
+  const { site, operation_id, browser = "all" } = args;
+  if ((browser !== "all" && browser !== "chrome" && browser !== "safari" && browser !== "both") ||
+      (operation_id !== undefined && (typeof operation_id !== "string" || !new RegExp(operation.pattern).test(operation_id))))
+    return result("Invalid browser or operation ID. No changes made.");
+  const once = "start_at" in args || "end_at" in args;
+  if (once && Object.keys(weekly).some(k => k in args))
+    return result("Choose either a one-time or a weekly block.");
+  const change = name.endsWith("daily_limit")
+    ? {site,kind:"limit",minutes:name.startsWith("remove") ? null : args.minutes}
+    : {site,kind:"block",schedule:name.startsWith("remove") ? null :
+      once ? {startAt:date(args.start_at),endAt:date(args.end_at)} :
+        {days:args.days,startMinute:args.start_minute,endMinute:args.end_minute,timeZone:args.time_zone}};
+  if (!isChange(change) || (name === "set_daily_limit" && args.minutes === null))
+    return result("Check the supported site and limit or schedule. Ask for missing days, hours and time zone. No changes made.");
+  if (change.kind === "block" && change.schedule && "endAt" in change.schedule && change.schedule.endAt <= Date.now())
+    return result("That block has already ended. No changes made.");
+  const data = await enqueue(env,grant,browser,change,operation_id);
+  if (!data) return result("Requested browser missing. No changes made. Install a ScreenFry build with AI assistants in the requested browser. Chrome works without the Mac app. For Safari enable the extension in Safari Settings. Reconnect this assistant with fresh codes from Settings → AI assistants for every browser you want linked. Enter codes only on ScreenFry’s connection page.");
+  return result(describe(data), data);
+}

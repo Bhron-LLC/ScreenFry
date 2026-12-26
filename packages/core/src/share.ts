@@ -37,6 +37,8 @@ const DAMAGED = "This share code is incomplete or damaged. Ask for it again.";
  *   (flags: 1 blocked, 2 on-page timer, 4 switched off)
  * - w: windows: [label, mode 0 allow / 1 block / 2 Fry Time, day bits, start, end, websites,
  *   Fry minutes (number, per-website object or 0 for the whole window), 1 if switched off]
+ * - t: one-time blocks: [label, absolute start, absolute end, websites, 1 if switched off].
+ *   Kept separate so older extensions never turn one-time blocks into weekly windows.
  * - e: earn goals: [label, minutes, goal website, websites, flags (1 switched off, 2 strict), and
  *   for a Fry Time reward: times a day (0 = no limit), Fry minutes (number, per website, or a
  *   list for the 1st, 2nd… time)]
@@ -46,6 +48,7 @@ const DAMAGED = "This share code is incomplete or damaged. Ask for it again.";
 interface Payload {
   r?: Record<string, [number, number?, Record<string, number>?]>;
   w?: [string, number, number, number, number, string, (number | Record<string, number>)?, 1?][];
+  t?: [string, number, number, string, 1?][];
   e?: [string, number, string, string, (0 | 1)?, number?, (number | number[] | Record<string, number>)?][];
   f?: Record<string, string>;
   g?: 0;
@@ -88,6 +91,14 @@ function pack(settings: Shareable): Payload {
     (p.r ??= {})[fresh ? fresh.id : packSites(rule.domains)] = entry;
   }
   for (const w of settings.windows) {
+    if (w.once) {
+      const entry: NonNullable<Payload["t"]>[number] = [
+        w.label, w.once.startAt, w.once.endAt, packSites(w.domains),
+      ];
+      if (!w.enabled) entry.push(1);
+      (p.t ??= []).push(entry);
+      continue;
+    }
     const days = w.days.reduce<number>((bits, d) => bits | (1 << d), 0);
     const fry =
       w.mode !== "free" ? undefined : (w.freeMinutesBySite ?? w.freeMinutes ?? 0);
@@ -167,6 +178,14 @@ function unpack(p: Payload): SettingsExport {
     if (w.mode === "free" && fry && typeof fry === "object") w.freeMinutesBySite = fry;
     return w;
   });
+  for (const entry of p.t ?? []) {
+    if (!Array.isArray(entry)) throw new Error(DAMAGED);
+    const [label, startAt, endAt, sites, off] = entry;
+    windows.push({
+      id: "", label, mode: "block", enabled: off !== 1, domains: unpackSites(sites),
+      days: [], startMinute: 0, endMinute: 0, once: { startAt, endAt },
+    });
+  }
   const earnGoals: EarnGoal[] = (p.e ?? []).map((entry) => {
     if (!Array.isArray(entry)) throw new Error(DAMAGED);
     const [label, minutes, goal, locked, off, repeats, fry] = entry;

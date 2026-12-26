@@ -40,6 +40,7 @@ const chrome = spawn(
 let nextId = 0,
   buffer = "",
   chromeErrors = "";
+let pilot;
 const pending = new Map(),
   contexts = [];
 chrome.stderr.on("data", (d) => {
@@ -61,6 +62,10 @@ chrome.stdio[4].on("data", (chunk) => {
     const msg = JSON.parse(buffer.slice(0, i));
     buffer = buffer.slice(i + 1);
     if (msg.method === "Fetch.requestPaused") {
+      if (pilot && msg.sessionId === pilot.session) {
+        void pilot.respond(msg.params);
+        continue;
+      }
       const video =
         new URL(msg.params.request.url).pathname === "/playing.webm";
       void cdp(
@@ -791,6 +796,11 @@ try {
   );
   if (!workerTarget) throw Error("Extension worker not found");
   const workerSession = await attach(workerTarget.targetId);
+  if (process.env.SCREENFRY_MCP_ORIGIN === "https://screenfry-mcp.test.workers.dev") {
+    const { assistantPilot } = await import("./assistant-pilot.mjs");
+    pilot = assistantPilot({ session: workerSession, cdp, evaluate, check, waitFor, open, urlOf });
+    await pilot.enable();
+  }
   const tiktokTabId = await evaluate(
     controller.session,
     `chrome.tabs.query({url:'https://tiktok.com/*'}).then(tabs=>tabs[0].id)`,
@@ -1172,6 +1182,7 @@ try {
   );
   await sleep(150);
   await screenshot(controller, "settings.png");
+  if (pilot) await pilot.run(controller.session, send, getState);
   const popup = await open(`chrome-extension://${extId}/popup.html`);
   await screenshot(popup, "popup.png", 400, 900);
   check(

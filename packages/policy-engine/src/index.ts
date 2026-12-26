@@ -1,7 +1,6 @@
 import {
   DAY_MS,
   MINUTE,
-  floorToMinute,
   localDateKey,
   minutesSinceMidnight,
   nextLocalMidnight,
@@ -25,9 +24,11 @@ import type {
 } from "@shared/index";
 const HORIZON = 8 * DAY_MS;
 export function isScheduleActive(
-  schedule: WeeklySchedule,
+  schedule: WeeklySchedule & Pick<AccessWindow, "once">,
   date: Date,
 ): boolean {
+  if (schedule.once)
+    return date.getTime() >= schedule.once.startAt && date.getTime() < schedule.once.endAt;
   return activeAt(
     schedule,
     date.getDay() as DayOfWeek,
@@ -97,7 +98,7 @@ export function outsideWindow(
   url: string,
   now: number,
 ): boolean {
-  const windows = runningWindows(state.windows).filter(
+  const windows = runningWindows(state.windows, now).filter(
     (w) =>
       (w.mode ?? "allow") === "allow" &&
       urlMatchesDomains(url, w.domains),
@@ -113,7 +114,7 @@ export function insideBlockWindow(
   url: string,
   now: number,
 ): boolean {
-  return runningWindows(state.windows).some(
+  return runningWindows(state.windows, now).some(
     (w) =>
       w.mode === "block" &&
       urlMatchesDomains(url, w.domains) &&
@@ -217,8 +218,8 @@ export function fryTimeHasEffect(state: AppState, url: string, now: number): boo
     earnGoalsLocking(state, url, now).length > 0;
   return !blocked;
 }
-export const freeWindowsFor = (state: AppState, url: string) =>
-  runningWindows(state.windows).filter(
+export const freeWindowsFor = (state: AppState, url: string, now = Date.now()) =>
+  runningWindows(state.windows, now).filter(
     (w) => w.mode === "free" && urlMatchesDomains(url, w.domains),
   );
 /** The key a Fry Time budget uses for a domain: its site id ("youtube"), else the domain. */
@@ -276,7 +277,7 @@ export function activeFreeTime(
   // isn't running and none of its minutes are used.
   if (!fryTimeHasEffect(state, url, now)) return undefined;
   let best: PolicyDecision["freeTime"];
-  for (const w of freeWindowsFor(state, url)) {
+  for (const w of freeWindowsFor(state, url, now)) {
     if (!isScheduleActive(w, new Date(now))) continue;
     const remaining = freeTimeRemaining(state, w, url, now);
     if (remaining === 0) continue;
@@ -309,7 +310,7 @@ export function freeTimeOff(
   url: string,
   now: number,
 ): PolicyDecision["freeTimeOff"] {
-  const windows = freeWindowsFor(state, url);
+  const windows = freeWindowsFor(state, url, now);
   if (!windows.length || activeFreeTime(state, url, now)) return undefined;
   const spent = windows.find((w) => isScheduleActive(w, new Date(now)));
   const nextAt = candidateTimes(windows, now, now + HORIZON).find((at) =>
@@ -424,7 +425,12 @@ export function evaluatePolicy(
     return result;
   // Status only changes at local midnight (allowances reset) or at a window's start or end,
   // so checking those moments finds the same answer as a minute-by-minute scan, far faster.
-  for (const at of candidateTimes(state.windows, now, now + HORIZON))
+  // A one-time block can last longer than a week. Skip directly to its last instant.
+  let from = now;
+  for (const w of runningWindows(state.windows, now))
+    if (w.once && isScheduleActive(w, new Date(now)) && urlMatchesDomains(url, w.domains))
+      from = Math.max(from, w.once.endAt - 1);
+  for (const at of candidateTimes(state.windows, from, from + HORIZON))
     if (decisionAt(state, url, at, now).status === "allowed") {
       result.nextAccessAt = at;
       break;
@@ -455,14 +461,20 @@ function candidateTimes(
   until: number,
 ): number[] {
   const times = new Set<number>();
-  const enabled = runningWindows(windows);
+  // Include paused windows too: once a temporary conflict expires they may resume.
+  const enabled = windows.filter((w) => w.enabled && !w.once);
+  for (const w of windows)
+    if (w.enabled && w.once) {
+      times.add(w.once.startAt);
+      times.add(w.once.endAt);
+    }
   const first = new Date(now);
   for (let day = -1; ; day++) {
     const y = first.getFullYear(),
       m = first.getMonth(),
       d = first.getDate() + day;
     const midnight = new Date(y, m, d).getTime();
-    if (midnight > until) break;
+    if (!Number.isFinite(midnight) || midnight > until) break;
     times.add(midnight);
     for (const w of enabled)
       for (const minute of [w.startMinute, w.endMinute])
@@ -475,7 +487,10 @@ function candidateTimes(
 export function nextPolicyBoundary(state: AppState, now: number): number {
   const midnight = nextLocalMidnight(new Date(now));
   let next = midnight;
-  for (const w of runningWindows(state.windows)) {
+  for (const w of state.windows)
+    if (w.enabled && w.once && w.once.endAt > now)
+      next = Math.min(next, w.once.endAt);
+  for (const w of runningWindows(state.windows, now)) {
     const active = isScheduleActive(w, new Date(now));
     for (const at of candidateTimes([w], now, midnight))
       if (at < next && isScheduleActive(w, new Date(at)) !== active) {
@@ -520,6 +535,7 @@ const WEEK_ORDER: DayOfWeek[] = [1, 2, 3, 4, 5, 6, 0];
 export function windowConflicts(
   windows: AccessWindow[],
   window: AccessWindow,
+  now = Date.now(),
 ): WindowConflict[] {
   if (!window.enabled) return [];
   const conflicts: WindowConflict[] = [];
@@ -528,6 +544,22 @@ export function windowConflicts(
       continue;
     const sites = sharedSites(window, other);
     if (!sites.length) continue;
+    const once = window.once ?? other.once;
+    if (once) {
+      // Check actual instants (including both runs of a repeated DST hour). One week
+      // plus a day covers the full weekly pattern even across a clock change.
+      if (once.endAt <= now) continue;
+      const weekly = window.once ? other : window;
+      const until = Math.min(once.endAt, once.startAt + HORIZON);
+      for (let t = Math.floor(once.startAt / MINUTE) * MINUTE; t < until; t += MINUTE) {
+        const date = new Date(t);
+        if (isScheduleActive(weekly, date)) {
+          conflicts.push({ other, sites, day: date.getDay() as DayOfWeek, minute: minutesSinceMidnight(date) });
+          break;
+        }
+      }
+      continue;
+    }
     search: for (const day of WEEK_ORDER)
       for (let minute = 0; minute < 1440; minute++)
         if (activeAt(window, day, minute) && activeAt(other, day, minute)) {
@@ -537,26 +569,32 @@ export function windowConflicts(
   }
   return conflicts;
 }
-const suspendedCache = new WeakMap<AccessWindow[], Set<string>>();
+const suspendedCache = new WeakMap<AccessWindow[], { ids: Set<string>; from: number; until: number }>();
 /**
  * Enabled windows that contradict another enabled window. A contradiction is saved (so it
  * can be fixed by editing either window), but neither side runs until it is reconciled:
  * ScreenFry never guesses which of two opposite instructions was meant.
  */
-export function suspendedWindowIds(windows: AccessWindow[]): Set<string> {
-  let ids = suspendedCache.get(windows);
-  if (!ids) {
-    ids = new Set(
-      windows.filter((w) => windowConflicts(windows, w).length).map((w) => w.id),
-    );
-    suspendedCache.set(windows, ids);
+export function suspendedWindowIds(windows: AccessWindow[], now = Date.now()): Set<string> {
+  const cached = suspendedCache.get(windows);
+  if (cached && cached.from <= now && now < cached.until) return cached.ids;
+  // Forecasts and usage checkpoints can evaluate the same state on either side of expiry.
+  let from = -Infinity, until = Infinity;
+  for (const { once } of windows) {
+    if (!once) continue;
+    if (once.endAt <= now) from = Math.max(from, once.endAt);
+    else until = Math.min(until, once.endAt);
   }
+  const ids = new Set(
+    windows.filter((w) => windowConflicts(windows, w, now).length).map((w) => w.id),
+  );
+  suspendedCache.set(windows, { ids, from, until });
   return ids;
 }
 /** Windows that are switched on and not paused by a contradiction. */
-export function runningWindows(windows: AccessWindow[]): AccessWindow[] {
-  const suspended = suspendedWindowIds(windows);
-  return windows.filter((w) => w.enabled && !suspended.has(w.id));
+export function runningWindows(windows: AccessWindow[], now = Date.now()): AccessWindow[] {
+  const suspended = suspendedWindowIds(windows, now);
+  return windows.filter((w) => w.enabled && (!w.once || w.once.endAt > now) && !suspended.has(w.id));
 }
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const listSites = (sites: string[]) =>

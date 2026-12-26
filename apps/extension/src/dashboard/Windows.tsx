@@ -14,6 +14,7 @@ import {
 } from "@shared/index";
 import {
   describeDays,
+  formatDate,
   formatMinuteOfDay,
 } from "../ui/format";
 import { Switch } from "../ui/SiteControls";
@@ -208,14 +209,16 @@ export function Windows({
                   )}
                 </h2>
                 <p className="window-time">
-                  {w.startMinute === w.endMinute ||
+                  {w.once
+                    ? `${formatDate(w.once.startAt)} – ${formatDate(w.once.endAt)}`
+                    : w.startMinute === w.endMinute ||
                   (w.startMinute === 0 && w.endMinute === 1440)
                     ? "All day"
                     : `${formatMinuteOfDay(w.startMinute)} – ${formatMinuteOfDay(w.endMinute)}`}
-                  {w.startMinute > w.endMinute ? " · next day" : ""}
+                  {!w.once && w.startMinute > w.endMinute ? " · next day" : ""}
                 </p>
                 <p className="muted small">
-                  {describeDays(w.days)}
+                  {w.once ? "One time" : describeDays(w.days)}
                   {w.mode === "free" ? ` · ${describeFry(w)}` : ""}
                 </p>
               </div>
@@ -250,9 +253,11 @@ export function Windows({
               </p>
             ))}
             <div className="row window-actions">
-              <button className="button secondary" onClick={() => edit(w)}>
-                Edit window
-              </button>
+              {!w.once && (
+                <button className="button secondary" onClick={() => edit(w)}>
+                  Edit window
+                </button>
+              )}
               <button
                 className="button ghost danger"
                 disabled={busy}

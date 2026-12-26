@@ -7,6 +7,7 @@ import {
   normalizeDomain,
 } from "./domains";
 import { decodeShareCode } from "./share";
+import { recordLocalEdits } from "./restriction-edits";
 import { localDateKey } from "./date";
 import {
   createPasswordVerifier,
@@ -39,9 +40,10 @@ export type ActionResult<T> =
   | { ok: false; error: string; cooldownUntil?: number };
 const fail = (error: string): ActionResult<never> => ({ ok: false, error });
 /** Authorization runs inside the serialized store update; changing/removing the password cannot race a write. */
-async function protectedUpdate(
+export async function protectedUpdate(
   ctx: ActionContext,
   mutate: (state: AppState) => AppState | Promise<AppState>,
+  source: "local" | "delivery" = "local",
 ): Promise<ActionResult<AppState>> {
   let denied: { error: string; cooldownUntil?: number } | undefined;
   const result = await ctx.store.update(async (state) => {
@@ -70,7 +72,13 @@ async function protectedUpdate(
       }
       state.passwordAttempts = { failedAttempts: 0 };
     }
-    return mutate(state);
+    // Local actions replace the affected lists. Compare only the restriction that
+    // changed, including changes made indirectly through a preset, import or loadout.
+    const { rules, windows } = state;
+    const next = await mutate(state);
+    if (source === "local" && (rules !== next.rules || windows !== next.windows))
+      recordLocalEdits({ rules, windows }, next, ctx.now());
+    return next;
   });
   return denied ? { ok: false, ...denied } : { ok: true, data: result };
 }
@@ -186,7 +194,7 @@ export function sanitizeWindow(input: AccessWindow): {
   if (!domains.length || !domains.every(isValidDomain))
     return { error: "Whitelist at least one valid website." };
   if (
-    !days.length ||
+    (!days.length && !input.once) ||
     !days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
   )
     return { error: "Choose at least one valid day." };
@@ -198,6 +206,12 @@ export function sanitizeWindow(input: AccessWindow): {
     return { error: "Choose valid start and end times." };
   const mode =
     input.mode === "block" || input.mode === "free" ? input.mode : "allow";
+  const once = input.once;
+  if (once !== undefined && (
+    mode !== "block" || !once ||
+    !Number.isSafeInteger(once.startAt) || !Number.isSafeInteger(once.endAt) ||
+    once.startAt < 0 || once.endAt > 8.64e15 || once.endAt <= once.startAt
+  )) return { error: "Choose a valid start and end for the one-time block." };
   const budget = mode === "free" ? input.freeMinutes : undefined;
   if (budget !== undefined && (!minutes(budget) || budget === 0))
     return { error: "Fry Time must be between 1 and 1440 minutes." };
@@ -219,10 +233,12 @@ export function sanitizeWindow(input: AccessWindow): {
       label: String(input.label || "Access window").slice(0, 60),
       enabled: input.enabled !== false,
       domains,
-      days,
-      startMinute: input.startMinute,
-      endMinute: input.endMinute,
+      // A build predating one-time blocks sees no weekly recurrence, even on downgrade.
+      days: once ? [] : days,
+      startMinute: once ? 0 : input.startMinute,
+      endMinute: once ? 0 : input.endMinute,
       mode,
+      ...(once ? { once: { startAt: once.startAt, endAt: once.endAt } } : {}),
       ...(bySite
         ? { freeMinutesBySite: bySite }
         : budget !== undefined
@@ -425,6 +441,7 @@ export function exportData(state: AppState): Record<string, unknown> {
   const {
     settingsPassword: _password,
     passwordAttempts: _attempts,
+    restrictionEdits: _edits,
     ...rest
   } = state;
   return {
@@ -690,4 +707,8 @@ export async function clearLoadout(ctx: ActionContext, index: number): Promise<A
   });
 }
 export const maintain = (ctx: ActionContext) =>
-  ctx.store.update((s) => pruneUsage(s, ctx.now()));
+  ctx.store.update((s) => {
+    const now = ctx.now();
+    s.windows = s.windows.filter((w) => !w.once || w.once.endAt > now);
+    return pruneUsage(s, now);
+  });

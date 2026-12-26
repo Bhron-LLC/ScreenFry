@@ -31,6 +31,12 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
 
+      - name: Optional assistant pilot (isolated Worker and browser)
+        run: npm run test:e2e
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          SCREENFRY_MCP_ORIGIN: https://screenfry-mcp.test.workers.dev
+
   safari:
     name: Unsigned Safari build
     runs-on: macos-latest

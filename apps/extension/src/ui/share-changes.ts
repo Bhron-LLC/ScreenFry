@@ -3,7 +3,7 @@ import { expandDomainAliases, hostMatchesDomain } from "@core/domains";
 import { websiteNames } from "@core/share";
 import { siteDefinitions } from "@feeds/index";
 import type { AccessWindow, AppState, EarnGoal, WebsiteRule } from "@shared/index";
-import { describeDays, formatMinuteOfDay, formatMinutes } from "./format";
+import { describeDays, formatDate, formatMinuteOfDay, formatMinutes } from "./format";
 
 /** One setting a share code would change: what it is now and what it becomes. */
 export interface ShareChange {
@@ -40,6 +40,8 @@ function limitText(rule: WebsiteRule | undefined): string {
 }
 const MODE_NAMES = { allow: "Allow window", block: "Block window", free: "Fry Time" } as const;
 function windowText(w: AccessWindow): string {
+  if (w.once)
+    return `Once, ${formatDate(w.once.startAt)} – ${formatDate(w.once.endAt)}${w.enabled ? "" : " (off)"}`;
   const time =
     w.startMinute === w.endMinute || (w.startMinute === 0 && w.endMinute === 1440)
       ? "all day"

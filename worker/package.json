@@ -1,0 +1,11 @@
+{
+  "name": "screenfry-mcp",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "test": "tsc --noEmit && node --test test/*.test.ts",
+    "dev": "npx wrangler@4.176.0 dev",
+    "deploy": "node deploy.mjs"
+  }
+}

@@ -1,6 +1,8 @@
 import * as actions from "@core/actions";
+import { AssistantClient } from "./assistant";
 /** Set by Vite: the version this code was built as. */
 declare const __CODE_VERSION__: string;
+declare const __ASSISTANT_ORIGIN__: string;
 const CODE_VERSION = typeof __CODE_VERSION__ === "string" ? __CODE_VERSION__ : "";
 import { withTimeout } from "@browser/scheduling";
 import { siteFor } from "@feeds/index";
@@ -58,6 +60,10 @@ const HEARTBEAT = "heartbeat",
   MEDIA_KEY = "playingMediaV3";
 const extensionOrigin = chrome.runtime.getURL("");
 const browser = detectBrowser();
+const assistants = __ASSISTANT_ORIGIN__ ? new AssistantClient(ctx, (sites) => {
+  void settingsChanged();
+  void chromeStateStore.get().then((state) => refreshActiveSite(state, sites));
+}) : undefined;
 function blockedPageUrl(url: string, decision: PolicyDecision): string {
   return extensionPageUrl("blocked.html", {
     url,
@@ -533,6 +539,12 @@ async function handle(
     return { ok: false, error: "Not allowed from web pages." };
   const auth = { ...ctx, password: request.password };
   switch (request.type) {
+    case "ASSISTANT":
+      if (!assistants ||
+          sender.url?.split(/[?#]/)[0] !== chrome.runtime.getURL("dashboard.html") ||
+          (sender.frameId !== undefined && sender.frameId !== 0))
+        return { ok: false, error: "Only ScreenFry settings can manage assistants." };
+      return assistants.handle(request);
     case "GET_STATE":
       return { ok: true, data: await chromeStateStore.get() };
     case "GET_BUILD":
@@ -810,6 +822,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === HEARTBEAT || alarm.name === BOUNDARY)
     void reevaluate(true);
   if (alarm.name === HEARTBEAT) {
+    void assistants?.heartbeat();
     void reloadIfUpdatedOnDisk();
     void syncWithApp();
   }
@@ -921,7 +934,9 @@ const EXTRA_KEYS = ["safariSiteAccessNoticeDismissed", APP_SETUP_KEY];
 async function resetEverything(
   auth: actions.ActionContext,
 ): Promise<actions.ActionResult<AppState>> {
-  const r = await actions.resetAll(auth);
+  const r = assistants
+    ? await assistants.reset(() => actions.resetAll(auth))
+    : await actions.resetAll(auth);
   if (r.ok) {
     await chrome.storage.local.remove(EXTRA_KEYS).catch(() => undefined);
     await settingsChanged();
@@ -984,6 +999,7 @@ async function exchangeWithApp() {
     const reply = await sendToApp();
     if (reply?.erase === true || (reply?.uninstall === true && browser === "chrome")) {
       erased = true;
+      await assistants?.reset(async () => ({ ok: true })).catch(() => undefined);
       await chrome.storage.local.clear().catch(() => undefined);
       await sessionArea()?.clear().catch(() => undefined);
       await chrome.declarativeNetRequest
@@ -1072,6 +1088,7 @@ async function openSafariSettings(): Promise<actions.ActionResult<null>> {
   }
 }
 async function start() {
+  void assistants?.heartbeat();
   try {
     media =
       ((await sessionArea()?.get(MEDIA_KEY))?.[MEDIA_KEY] as

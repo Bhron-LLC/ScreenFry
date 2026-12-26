@@ -114,6 +114,8 @@ export function migrateState(
   const state = createDefaultState(browser);
   if (!object(raw)) return state;
   const legacy = raw.schemaVersion !== 3;
+  if (!legacy && object(raw.restrictionEdits))
+    state.restrictionEdits = raw.restrictionEdits as AppState["restrictionEdits"];
   state.onboardingComplete = raw.onboardingComplete === true;
   state.warningsEnabled = raw.warningsEnabled !== false;
   if (raw.passwordPromptSeen === true) state.passwordPromptSeen = true;
