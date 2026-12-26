@@ -321,9 +321,9 @@ Node 24.14.0 and `npm ci` succeeded. `npm run check` passed 63 tests, typecheck 
 
 Live Chrome showed the hidden YouTube feed/Notifications. Clicking the still-visible Shorts navigation entry reached a blocked URL labeled YouTube Shorts. The bare `/shorts` navigation selector remains a follow-up. Safari's clock and homepage hiding survived reboot before the update. After the update, direct Shorts and ordinary search attempts stayed in loading states without verified destination/content; these checks remain inconclusive. Test tabs were closed. No automated access to the previously denied installed-extension settings was attempted.
 
-## Optional assistant build
+## AI assistants
 
-Run the standard checks first, then the pilot smoke test with its isolated Worker fixture. The two Chrome builds use the same directory and must run one after another.
+Run the standard checks first, then the assistant browser test with its isolated Worker fixture. The two Chrome builds use the same directory and must run one after another.
 
 ```sh
 npm run check
@@ -334,8 +334,8 @@ npm run build:safari
 
 The test hostname is only for CI. The Chrome harness intercepts the test worker's requests, uses synthetic pairing and checks real Chrome blocking. Server tests also cover PKCE, refresh, revocation, browser isolation and late acknowledgements. Cross-browser Vitest tests use simulated browser APIs. The separate Worker CI job exercises both migrations, consent, delivery and disconnection in local Wrangler and D1. For release checks including live Safari, see [MCP](MCP.md).
 
-For a post-deploy check, explicitly opt in to the live Worker using the command below. A push to a `dev/` branch in the original repository with `[test-live-mcp]` in the head commit message also runs it. Ordinary CI and pull requests stay isolated. Only the disposable Chrome installation and a synthetic OAuth client contact the production pilot. The assistant callback stays in the test process, Instagram uses a local fixture, and the test checks revocation after disconnect.
+For a post-deploy check, explicitly opt in to the live Worker using the command below. A push to a `dev/` branch in the original repository with `[test-live-mcp]` in the head commit message also runs it. Ordinary CI and pull requests stay isolated. Only the disposable Chrome installation and a synthetic OAuth client contact the production server. The assistant callback stays in the test process, Instagram uses a local fixture, and the test checks revocation after disconnect.
 
 ```sh
-SCREENFRY_TEST_LIVE=1 SCREENFRY_MCP_ORIGIN=https://screenfry-mcp.bhron-site.workers.dev npm run test:e2e
+SCREENFRY_TEST_LIVE=1 SCREENFRY_MCP_ORIGIN=https://screenfry-mcp.bhron.org npm run test:e2e
 ```

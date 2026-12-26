@@ -13,8 +13,9 @@ that changes what ScreenFry does or what it runs on.
 | Code | **Open source** on GitHub under the GNU General Public License, version 3 only (`GPL-3.0-only`), from 1.1.1. |
 | Runs on | Macs with Apple silicon and Intel, macOS 13 Ventura or later. Release builds are universal (arm64 and x86_64) from 1.0.7; `scripts/verify-safari.mjs` fails a release that loses either. |
 | Browsers | Safari and Chrome, each with its own settings and time. Chrome also installs straight from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe) (no Mac app or Developer mode needed there; the store copy updates on Chrome's schedule). |
-| Works offline | Yes. Everything runs on the Mac; the internet is only needed to download it and its updates. |
-| Privacy | No account, server or analytics. Time is measured only on websites with a rule, and stays in the browser. Share codes hold settings only. |
+| Works offline | Yes. Everything runs on the Mac; the internet is only needed to download it and its updates, and for an optional AI assistant connection. |
+| AI assistants | Optional. ChatGPT, Claude or Gemini can set daily limits and scheduled blocks once the user connects them. |
+| Privacy | No account or analytics. A server is used only if the user connects an AI assistant. Time is measured only on websites with a rule, and stays in the browser. Share codes hold settings only. |
 | Signed | Developer ID, notarized by Apple. Updates through Sparkle (stable and beta channels). |
 | Languages | English. |
 | Websites | YouTube, Instagram, X, Reddit, TikTok, Facebook, LinkedIn, Substack, Quora. |
@@ -29,10 +30,10 @@ that changes what ScreenFry does or what it runs on.
   (on MacPip it becomes the Google title "ScreenFry for Mac: Productivity app that hides social media feeds", 65 characters, the most that fits)
 - **Under 160 characters:** ScreenFry hides feeds and Shorts on social sites in Safari and Chrome and limits your time. Search, messages and the one video a friend sent still work.
 
-## Description (778 of 800 characters)
+## Description (748 of 800 characters)
 
 ```
-ScreenFry is a free productivity app for Mac that takes the endless feeds out of social websites and keeps the parts your workflow needs. It runs in Safari and Chrome, with a small menu bar app that sets both up and keeps them updated. Everything stays on your Mac: no account, no tracking.
+ScreenFry is a free productivity app for Mac that takes the endless feeds out of social websites and keeps the parts your workflow needs. It runs in Safari and Chrome, with a small menu bar app that sets both up and keeps them updated. No account, no tracking.
 
 - Hides feeds, Shorts, Reels and recommendations on YouTube, Instagram, X, Reddit, TikTok, Facebook, LinkedIn, Substack and Quora
 - Search, links, profiles and messages keep working, and a video someone sends you still plays
@@ -50,10 +51,10 @@ ScreenFry is a free productivity app for Mac that takes the endless feeds out of
 ## FAQ
 
 **Does it work offline?**
-Yes. Everything runs on your Mac. It only needs the internet to download ScreenFry and its updates.
+Yes. Everything runs on your Mac. It only needs the internet to download ScreenFry and its updates, or if you connect an AI assistant.
 
 **Is my data private?**
-Yes. There's no account, server or analytics. ScreenFry only measures time on websites you've set a rule for, and that stays in your browser. Share codes hold settings, never usage, history or your password.
+Yes. There's no account or analytics. ScreenFry only measures time on websites you've set a rule for, and that stays in your browser. Share codes hold settings, never usage, history or your password. If you choose to connect an AI assistant, ScreenFry's server handles the limits you ask it for, never your usage, history or password.
 
 **Is there a free trial?**
 There's no need: ScreenFry is free, with no ads, account or paid version, and it's open source (GPLv3) on GitHub.
@@ -72,8 +73,6 @@ No. Feeds, Shorts and recommendations go; search, direct links, profiles and mes
   They come from the Chrome Web Store image script (`scripts/store-images.mjs`, on the App Store
   branch until it merges) run at 1440×900 with a device scale of 2, from `npm run build`.
 
-## Draft disclosures for the assistant pilot
+## Store privacy forms
 
-The shipped listings above describe the standard builds. Before external testing, update the store privacy forms, privacy link and website copy together for any build that enables assistant connections. Review identifiers, user-provided settings, service functionality and retention with both stores. No advertising, cross-site tracking or sale of data.
-
-> Optional AI assistants can change your website limits and scheduled blocks. When connected, ScreenFry’s service receives your browser type, a random identifier, the websites and restrictions you request, and delivery status. Pending requests last up to 30 days. You can disconnect in Settings. Your usage, browsing history and settings password stay on your device. Local blocking works offline.
+The release that adds AI assistants must update the Chrome Web Store and App Store privacy answers, their privacy links (`https://bhron.org/screenfry/privacy/`) and the website copy together. Declare, for people who connect an assistant only: random identifiers, and the website limits and schedules they request. Purpose: app functionality. No advertising, tracking or sale of data.

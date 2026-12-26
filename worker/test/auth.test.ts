@@ -55,7 +55,7 @@ test("discovery, redirect allowlists and exact issuer/client/redirect binding", 
   env.TEST_REDIRECT_URI = "https://untrusted.example";
   assert.equal((await test.register("none", env.TEST_REDIRECT_URI)).status, 400);
   env.TEST_REDIRECT_URI = local;
-  env.GEMINI_REDIRECT_URI = google;
+  env.GEMINI_REDIRECT_URIS = google;
   assert.equal((await test.register("none", local)).status, 201);
   assert.equal((await test.register("none", google.replace("our-project", "theirs"))).status, 400);
   assert.equal((await test.start(client, { redirect_uri: google })).status, 400);
@@ -111,12 +111,12 @@ test("a code preview requires the same browser session, then affirmative consent
   const code = await issue(env, "c"),
     second = await issue(env, "s");
   const { submit, review } = await test.begin(client);
-  const fields = { action: "review", code };
+  const fields = { action: "review", chrome: code };
   assert.equal((await submit(fields, { cookie: "" })).status, 403);
   assert.equal((await submit(fields, { origin: "https://other.example" })).status, 403);
   assert.equal((await submit({ action: "approve" })).status, 400);
-  assert.equal((await submit({ ...fields, second: code })).status, 400);
-  assert.equal((await submit({ ...fields, second: await issue(env, "other") })).status, 400);
+  assert.equal((await submit({ ...fields, safari: code })).status, 400);
+  assert.equal((await submit({ ...fields, safari: await issue(env, "other") })).status, 400);
   const { html, approve } = await review(code, second);
   assert.match(html, /ChatGPT/);
   assert.match(html, /Chrome and Safari/);
@@ -142,10 +142,10 @@ test("invalid, expired, expired-during-consent and cancelled pairings never gran
     { test, client } = await newClient(env);
   const { submit, review } = await test.begin(client);
   const code = await issue(env, "c");
-  const invalid = await submit({ action: "review", code: "0000-xxxx-0000" });
+  const invalid = await submit({ action: "review", chrome: "0000-xxxx-0000" });
   assert.equal(invalid.status, 400);
   const expired = await issue(env, "s", Date.now() - 1);
-  assert.equal((await submit({ action: "review", code: expired })).status, 400);
+  assert.equal((await submit({ action: "review", chrome: expired })).status, 400);
   await cleanupAuth(env, Date.now());
   const second = await issue(env, "s");
   const { approve } = await review(code, second);
@@ -157,7 +157,7 @@ test("invalid, expired, expired-during-consent and cancelled pairings never gran
   const back = new URL(denial.headers.get("location")!);
   assert.equal(back.searchParams.get("error"), "access_denied");
   assert.equal(back.searchParams.get("iss"), issuer);
-  assert.equal((await cancel.submit({ action: "review", code })).status, 400);
+  assert.equal((await cancel.submit({ action: "review", chrome: code })).status, 400);
   assert.deepEqual(await rows(env, "SELECT * FROM grants"), []);
 });
 
@@ -177,7 +177,7 @@ test("a failed code guessing burst is throttled", async (t) => {
   const env = await devices(),
     { test, client } = await newClient(env);
   const { submit } = await test.begin(client);
-  const attempt = () => submit({ action: "review", code: "FAFA-FAFA-FAFA" });
+  const attempt = () => submit({ action: "review", chrome: "FAFA-FAFA-FAFA" });
   for (let n = 0; n < 12; n++) assert.equal((await attempt()).status, 400);
   assert.equal((await attempt()).status, 429);
 });
@@ -224,7 +224,7 @@ test("PKCE, authority, client, grant, browser and resource isolation through ref
 
 test("Gemini confidential clients use authenticated refresh and revocation", async () => {
   const env = await devices();
-  env.GEMINI_REDIRECT_URI = google;
+  env.GEMINI_REDIRECT_URIS = google;
   const { test, client, secret } = await newClient(env, google, "client_secret_post");
   const review = await (await test.begin(client)).review(await issue(env, "s"));
   assert.match(review.html, /Gemini/);
@@ -295,4 +295,89 @@ test("re-pair replaces only the matching assistant and installation, and cleanup
   await cleanupAuth(env, Date.now() + 91 * 86400_000);
   assert.equal(await test.check(replacement.access), null);
   assert.equal(await test.check(access_token), null);
+});
+
+test("the connection page names a box for each browser, explains mistakes and accepts swapped codes", async () => {
+  const env = await devices(),
+    { test, client } = await newClient(env);
+  const page = await (await test.start(client)).text();
+  for (const name of ["Chrome", "Safari"]) {
+    assert.ok(page.includes(`<label>${name} code`));
+    assert.ok(page.includes(`In ${name}, open ScreenFry → Settings → AI assistants → Get ${name} code.`));
+    assert.ok(page.includes(`name="${name.toLowerCase()}"`));
+  }
+  const chrome = await issue(env, "c"),
+    safari = await issue(env, "s");
+  const { submit, review } = await test.begin(client);
+  const rejected = async (fields: Record<string, string>, message: RegExp) => {
+    const response = await submit({ action: "review", ...fields });
+    assert.equal(response.status, 400);
+    const html = await response.text();
+    assert.match(html, message);
+    assert.ok(!html.includes(chrome) && !html.includes(safari));
+  };
+  await rejected({}, /Enter a Chrome code, a Safari code or both/);
+  await rejected({ safari: "<b>" }, /Check the Safari code/);
+  await rejected({ chrome, safari: "0000-0000-0000" }, /One of these codes is wrong/);
+  await rejected({ chrome, safari: chrome }, /Both boxes have the same code/);
+  await rejected({ chrome, safari: await issue(env, "other") }, /Both codes came from Chrome/);
+  assert.match((await review(safari, chrome)).html, /in Chrome and Safari\?/);
+  const only = await (await test.begin(client)).submit({ action: "review", safari });
+  assert.match(await only.text(), /in Safari\?/);
+});
+
+test("one Google client registers all its exact callbacks and each flow keeps its own", async () => {
+  const env = await devices();
+  const sandbox = google.replace("oauth-redirect", "oauth-redirect-sandbox");
+  env.GEMINI_REDIRECT_URIS = google + " " + sandbox;
+  const base = oauth(env, issuer, google);
+  const register = (redirect_uris: unknown) =>
+    base.send("/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ redirect_uris, token_endpoint_auth_method: "client_secret_post" }),
+    });
+  for (const uris of [[], [google, CHATGPT], [CHATGPT, claude], [google, google + "x"], "x", [google, 1]])
+    assert.equal((await register(uris)).status, 400);
+  const response = await register([google, sandbox]);
+  assert.equal(response.status, 201);
+  const { client_id: client, client_secret } = (await response.json()) as Record<string, string>;
+  const test = oauth(env, issuer, sandbox);
+  assert.equal((await base.start(client, { redirect_uri: google + " " + sandbox })).status, 400);
+  assert.equal((await base.start(client, { redirect_uri: CHATGPT })).status, 400);
+  const approval = await (await (await test.begin(client)).review(await issue(env, "c"))).approve();
+  assert.ok(approval.headers.get("location")!.startsWith(sandbox + "?"));
+  const code = authCode(approval);
+  assert.equal((await base.exchange(client, code, { client_secret })).status, 400);
+  const tokens = await test.exchange(client, code, { client_secret });
+  assert.equal(tokens.status, 200);
+  const { access_token } = (await tokens.json()) as Record<string, string>;
+  assert.ok(await test.check(access_token));
+});
+
+test("the review code links only fresh simulated browsers, and only while it is configured", async () => {
+  const env = await devices(),
+    { test, client } = await newClient(env);
+  const code = "ABCD-EF01-2345";
+  const attempt = async () => (await test.begin(client)).submit({ action: "review", chrome: code });
+  assert.equal((await attempt()).status, 400);
+  env.REVIEW_CODE = "short";
+  assert.equal((await attempt()).status, 400);
+  env.REVIEW_CODE = code;
+  const grants = [];
+  for (let i = 0; i < 2; i++) {
+    const { html, approve } = await (await test.begin(client)).review(code, code);
+    assert.match(html, /only simulated browsers/);
+    assert.match(html, /in Chrome and Safari\?/);
+    const tokens = await test.exchange(client, authCode(await approve()));
+    grants.push(await test.check(((await tokens.json()) as Record<string, string>).access_token));
+  }
+  assert.ok(grants[0] && grants[1] && grants[0] !== grants[1]);
+  const links = await rows<{ id: string }>(env, "SELECT installation_id id FROM grant_links");
+  assert.equal(new Set(links.map((l) => l.id)).size, 4);
+  assert.ok(links.every((l) => /^simulated-[a-f0-9]{64}$/.test(l.id)));
+  const real = await (await test.begin(client)).review(await issue(env, "c"));
+  assert.doesNotMatch(real.html, /simulated/);
+  const mixed = await (await test.begin(client)).review(code, await issue(env, "s"));
+  assert.match(mixed.html, /The other is real and will change/);
 });

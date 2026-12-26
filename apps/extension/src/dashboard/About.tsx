@@ -1,6 +1,5 @@
 import React from "react";
 import { detectBrowser } from "@browser/platform";
-declare const __ASSISTANT_ORIGIN__: string;
 
 /** Version, how time is counted, and where ScreenFry keeps its data. */
 export function About() {
@@ -38,8 +37,10 @@ export function About() {
         </p>
         <p className="muted">
           Usage stays in {browser}. {browser} and {other} have
-          separate allowances. There are no accounts or analytics.
-          {__ASSISTANT_ORIGIN__ && " When you connect an assistant, ScreenFry’s server handles your requested changes and delivery status. Local controls still work offline."}
+          separate allowances. There are no accounts or analytics. If you
+          connect an AI assistant, ScreenFry’s server handles the changes you
+          ask it for and whether they arrived. Local controls still work
+          offline.
         </p>
       </section>
       <section className="card settings-block">

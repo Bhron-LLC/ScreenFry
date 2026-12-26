@@ -7,7 +7,7 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
-- **Private pilot.** Connect an assistant from Settings to change daily limits and scheduled blocks in Chrome or Safari. Each browser keeps its own time and settings password. The option is off in standard builds.
+- **AI assistants.** Ask ChatGPT, Claude or Gemini to set, change or remove daily limits and scheduled blocks in Chrome and Safari. Connect one from Settings → AI assistants, with a separate code for each browser. It's optional and off until you connect. Each browser keeps its own time and settings password, and your usage and history stay on your device.
 
 ## 1.2.1
 

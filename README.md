@@ -114,9 +114,9 @@ Details are in [Distribution](docs/DISTRIBUTION.md).
 
 ## Privacy
 
-The standard extensions work offline, with no account, server or analytics. Settings and usage stay in each browser. The Mac app checks GitHub for updates.
+ScreenFry works offline, with no account or analytics. Settings and usage stay in each browser. The Mac app checks GitHub for updates.
 
-**Private pilot for developers.** A [separate build](docs/MCP.md) can link an assistant to Chrome or Safari. Connecting it sends the sites and restrictions you request through a dedicated service. Your usage, browsing history and settings password stay on the device. See [Privacy](docs/PRIVACY.md) for retention and disconnection. The pilot is disabled in ordinary builds and is unavailable in the current store releases.
+**AI assistants (optional).** You can let ChatGPT, Claude or Gemini set, change and remove daily limits and scheduled blocks in Chrome and Safari: open ScreenFry → Settings → AI assistants. ScreenFry's server then handles the websites and changes you ask for and whether they arrived. Your usage, browsing history and settings password stay on your device. See [AI assistants](docs/MCP.md) and [Privacy](docs/PRIVACY.md).
 
 ## Limitations
 

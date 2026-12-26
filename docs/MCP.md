@@ -1,47 +1,55 @@
-# ScreenFry assistant pilot
+# AI assistants
 
-This optional build connects a browser extension to a dedicated Cloudflare Worker. The Mac app can be absent. The standard builds and current store versions do not expose this feature. The pilot changes no Bhron website, DNS, store listing or update channel.
+ScreenFry can take changes from an AI assistant such as ChatGPT, Claude or Gemini. Every build includes this. It's optional and off until the user gets a code in Settings → AI assistants. The service is a dedicated Cloudflare Worker with its own database, at `https://screenfry-mcp.bhron.org/mcp`. The Mac app isn't needed.
+
+To list ScreenFry in ChatGPT, Gemini and Google Search, see [Submissions](SUBMISSIONS.md).
 
 ## Connect
 
-The private pilot uses `https://screenfry-mcp.bhron-site.workers.dev/mcp` with OAuth. The account suffix is shared with other Workers. This service has its own database and no website routes.
-
-1. Install a pilot build in a fresh profile. For Chrome, load the unpacked extension from `dist/chrome`. For Safari, use a test Mac or an isolated user account and enable ScreenFry with website access. Avoid registering a test extension alongside a personal one.
-2. In the assistant's MCP connection settings, add the deployed HTTPS origin followed by `/mcp` and choose OAuth. Start from the assistant so ScreenFry can verify the callback and show the requester.
-   In Claude (web, desktop or mobile), open [Connectors](https://claude.ai/customize/connectors), choose **Add → Add custom connector** and enter the `/mcp` URL. Select OAuth with automatic registration (DCR) if asked, then **Connect**. The server accepts only Claude’s hosted callback, `https://claude.ai/api/mcp/auth_callback`. Claude Code signs in through a local port and is not supported.
-3. In each browser, open ScreenFry → Settings → AI assistants → **Get pairing code**. Enter the code only on the matching ScreenFry connection page. The codes expire in five minutes. To link Chrome and Safari together, enter both codes in the same form. Review the browser names and permissions before choosing **Allow access**.
+1. Install ScreenFry in each browser.
+2. Add ScreenFry in the assistant. Until it's listed there, add the server address above as a custom connector with OAuth.
+   In Claude (web, desktop or mobile), open [Connectors](https://claude.ai/customize/connectors) and choose **Add → Add custom connector**. The server accepts only Claude’s hosted callback, `https://claude.ai/api/mcp/auth_callback`. Claude Code signs in through a local port and is not supported.
+3. ScreenFry’s connection page opens with a **Chrome code** box and a **Safari code** box. In each browser you want to connect, open ScreenFry → Settings → AI assistants → **Get Chrome code** or **Get Safari code**, and enter it in that browser’s box. One browser is enough. Codes expire in five minutes and work once. Codes entered in swapped boxes still work, because each belongs to one browser. Review the browser names before choosing **Allow access**.
 4. Start with “Limit Instagram to 20 minutes a day.” Each browser gets 20 minutes separately. Seven minutes already used leaves 13. Chrome usually applies a change within a few seconds while the computer is unlocked. Safari checks about once per minute, as does Chrome when it cannot hold a connection open. An alarm can be delayed. **Check now** requests immediate delivery. If protected, unlock ScreenFry locally first.
 5. The assistant checks delivery before answering. The check waits up to 40 seconds for the browser to confirm. A pending request means the browser has yet to confirm. Safari can be closed for several days and receive only the latest edit when it returns. Pending requests expire after 30 days at most. Temporary blocks end at the original instant.
 6. To add another browser later, reconnect the assistant with fresh codes from all desired browsers. Each assistant needs its own connection. A completed pairing replaces the same assistant's prior connection on the selected browsers. Revoke old connections on any omitted browsers. Use **Remove access** for one assistant or **Disconnect** for the current browser.
 
 The Worker accepts changes for the nine websites in ScreenFry’s registry. One assistant-managed block per site can be replaced or removed. Manually created windows stay separate. Changing a limit leaves feed controls, other websites, usage, manual blocks and schedules intact. A limit of zero blocks the entire day. Removing a limit still respects other restrictions. Weekly schedules use the browser's local wall clock and require a matching IANA zone at delivery. Travel after delivery changes the local clock. One-time schedules preserve absolute times across travel. Conflicting changes require review in ScreenFry.
 
-## Deploy from the ScreenFry repository
+## Deploy
 
-Use Node from `.nvmrc`. No server packages are imported by the extension. The Worker runs on the standard Web APIs, Web Crypto and D1 with no runtime npm dependencies. Its OAuth and Streamable HTTP code is implemented in this repository. Review these interfaces and token handling before expanding beyond the private pilot.
+Use Node from `.nvmrc`. The Worker runs on the standard Web APIs, Web Crypto and D1 with no runtime npm dependencies.
 
 ```sh
 npm ci
-npm run check
+npm test && npm run test:worker
 npm --prefix worker run deploy -- --dry-run
 npx --yes wrangler@4.176.0 whoami
 npm --prefix worker run deploy
 ```
 
-Use the intended Cloudflare account with access to Workers, D1 and cron triggers. If multiple accounts are available, set `CLOUDFLARE_ACCOUNT_ID`. The first deployment expects the name `screenfry-mcp` to be free for the Worker and database. Check both names in the dashboard before initial provisioning. The script reuses these names on later deployments. It creates the dedicated database if missing, writes its UUID only into ignored `worker/wrangler.remote.json`, applies migrations and deploys on workers.dev. There is no custom route or zone. Never use a website configuration, paste a Cloudflare token into chat or commit credentials. No CI job publishes the service.
+Sign in to the Cloudflare account that holds `bhron.org` and the existing `screenfry-mcp` Worker and database. If there are several accounts, set `CLOUDFLARE_ACCOUNT_ID`. The script finds the database by name (and creates it only if it's missing), applies migrations, deploys and has Cloudflare create the `screenfry-mcp.bhron.org` address and certificate. It writes the database ID only into the ignored `worker/wrangler.remote.json`. Never paste a Cloudflare token into chat or commit credentials. No CI job publishes the service.
 
-Confirm that the deployed origin matches `https://screenfry-mcp.<account-subdomain>.workers.dev`. Verify the exact issuer, resource URL and unauthenticated challenge, then build the pilot using the actual origin printed by Wrangler. Keep the origin free of paths and trailing slashes.
+Deploy the Worker before releasing an extension that needs it. The address is fixed in [`scripts/assistant-origin.mjs`](../scripts/assistant-origin.mjs): browsers keep their connection by it, and OpenAI and Google verify it, so changing it disconnects everyone. The older `workers.dev` address reaches the same service, for browsers connected before the move. They need to connect once more after updating.
+
+Check it from outside Cloudflare:
 
 ```sh
-export SCREENFRY_MCP_ORIGIN=https://screenfry-mcp.YOUR-SUBDOMAIN.workers.dev
-curl -fsS "$SCREENFRY_MCP_ORIGIN/.well-known/oauth-authorization-server"
-curl -fsS "$SCREENFRY_MCP_ORIGIN/.well-known/oauth-protected-resource/mcp"
-curl -i "$SCREENFRY_MCP_ORIGIN/mcp"   # expect 401 and WWW-Authenticate
-npm run build:safari                  # also produces dist/chrome
-unset SCREENFRY_MCP_ORIGIN
+curl -fsS https://screenfry-mcp.bhron.org/.well-known/oauth-authorization-server
+curl -fsS https://screenfry-mcp.bhron.org/.well-known/oauth-protected-resource/mcp
+curl -i https://screenfry-mcp.bhron.org/mcp   # expect 401 and WWW-Authenticate
 ```
 
-Use the [Safari build procedure](TESTING.md) for a containing app. Run `npm run unregister-builds` after every local Mac app build. Do not ship a pilot bundle through the regular update feed. Rebuild without the variable to restore a standard package.
+The address uses `bhron.org`'s Cloudflare security settings. Bot protection or a challenge page there would stop ChatGPT, Claude, Gemini and browsers from connecting, so exempt this hostname from both.
+
+| Optional secret | Use |
+| --- | --- |
+| `REVIEW_CODE` | Links store reviewers to simulated browsers ([Submissions](SUBMISSIONS.md#reviewer-access)). |
+| `OPENAI_APPS_CHALLENGE` | OpenAI's domain check. |
+| `GOOGLE_CONNECTED_APPS` | Google's domain check: the whole JSON file. |
+| `GEMINI_REDIRECT_URIS` | The exact redirect addresses Google's console shows, separated by spaces. |
+
+Set each with `npx --yes wrangler@4.176.0 secret put NAME --name screenfry-mcp`. Deploys keep them.
 
 ## Delivery and operations
 
@@ -71,19 +79,13 @@ FROM deliveries JOIN requests USING(revision)
 GROUP BY browser, status;
 ```
 
-At one check per minute and eight hours per day, a Safari browser makes about 480 requests per day. Chrome adds about 1,200 held requests, each with up to 12 small D1 queries, for about 1,700. 25 Chrome browsers make about 42,000 per day. 60 make about 101,000, exceeding the [Workers Free daily request allowance](https://developers.cloudflare.com/workers/platform/pricing/) before pairing or tool traffic. Each browser counts separately. Check shared account use, CPU and [D1 reads and writes](https://developers.cloudflare.com/d1/platform/pricing/) before expanding. Empty checks do no D1 writes. No plan upgrade is part of the deployment.
+### Capacity
 
-## Review and distribution
+At one check per minute and eight hours per day, a Safari browser makes about 480 requests per day. Chrome adds about 1,200 held requests, each with up to 12 small D1 queries, for about 1,700. 25 Chrome browsers make about 42,000 per day. 60 make about 101,000, exceeding the [Workers Free daily request allowance](https://developers.cloudflare.com/workers/platform/pricing/) before pairing or tool traffic. Each browser counts separately. Check shared account use, CPU and [D1 reads and writes](https://developers.cloudflare.com/d1/platform/pricing/) before expanding. Empty checks do no D1 writes. Workers Paid (from $5 a month) includes 10 million requests a month, about 195 Chrome browsers open eight hours every day, then costs $0.30 per million. Use it before the public release: on the free plan, going over the daily limit stops the service for everyone.
 
-Keep the pilot private until the live tests and disclosures are ready. Use a dedicated test account or Cloudflare account sandbox with its own workers.dev subdomain, separate D1 and fresh browser profiles for reviewers. Only use synthetic settings. Do not give reviewers access to personal browsers. Record test results separately for each provider. A successful synthetic flow does not establish platform acceptance.
+## Test cases
 
-- **ChatGPT** uses [OAuth discovery, dynamic registration and S256 PKCE](https://developers.openai.com/plugins/build/auth). Verify the portal shows the pinned stable redirect `https://chatgpt.com/connector_platform_oauth_redirect`. Confirm organization verification and reviewer access for an account-free extension. Set the Worker variable `OPENAI_APPS_CHALLENGE` to the exact portal proof for `/.well-known/openai-apps-challenge`. Confirm how [desktop-only rules](https://developers.openai.com/plugins/deploy/desktop-only) apply to a hosted service with a local extension. Prepare the [plugin package, walkthrough and review cases](https://developers.openai.com/plugins/deploy/submission) after the final URL, support links, credentials and reviewer workflow are verified.
-- **Gemini** requires [Connected Apps preview access](https://developers.google.com/connected-apps), an eligible category and [console setup](https://developers.google.com/connected-apps/gpc/perform-the-steps). Confirm eligibility before selecting the permanent category. Supply terms, privacy, support and the exact console JSON as `GOOGLE_CONNECTED_APPS` for `/.well-known/google-connected-apps`. Set `GEMINI_REDIRECT_URI` to the exact Google callback for that environment. Register that URI through `/register` with a confidential client method and configure the returned credentials directly in the console. Confirm [PKCE and refresh](https://developers.google.com/connected-apps/mcp/oauth) and run the console tests. Never put a client secret into the extension.
-- **Browser stores** need the [pilot disclosures](LISTING.md) and [privacy notice](PRIVACY.md) reviewed before external testing. Obtain an approved pilot distribution channel and verify a fresh store installation without a Mac app, then repeat with it installed. Test live Safari access, sleep, startup, changing the local password and revoking website permission. Verify no duplicate delivery through the Mac bridge.
-
-### Walkthrough and review cases
-
-Record consent without showing a code, then demonstrate these cases in fresh test profiles. Include delivery status and the browser’s own settings in the recording.
+Run these in fresh test profiles before a release or submission.
 
 | Prompt or setup | Expected tool and outcome |
 | --- | --- |

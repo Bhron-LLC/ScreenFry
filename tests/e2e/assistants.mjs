@@ -6,11 +6,11 @@ import { fixture } from "../../worker/test/fixture.ts";
 
 const live = process.env.SCREENFRY_TEST_LIVE === "1";
 const origin = live
-  ? "https://screenfry-mcp.bhron-site.workers.dev"
+  ? "https://screenfry-mcp.bhron.org"
   : "https://screenfry-mcp.test.workers.dev";
-if (process.env.SCREENFRY_MCP_ORIGIN !== origin) throw Error("Unexpected pilot build origin");
+if (process.env.SCREENFRY_MCP_ORIGIN !== origin) throw Error("Unexpected build origin");
 
-export function assistantPilot({ session, cdp, evaluate, check, waitFor, open, urlOf }) {
+export function assistantChecks({ session, cdp, evaluate, check, waitFor, open, urlOf }) {
   const env = fixture();
   // Handle the synthetic redirect in memory. Never send the code to the assistant.
   const transport = (request) => live
@@ -70,7 +70,7 @@ export function assistantPilot({ session, cdp, evaluate, check, waitFor, open, u
       );
     const checked = () => send({ type: "ASSISTANT", action: "check" });
     check("unlinked ScreenFry makes no assistant requests", (await checked()).ok && requests === 0);
-    await click("Get pairing code");
+    await click("Get Chrome code");
     await waitFor(
       () => evaluate(dashboard, '!!document.querySelector("#assistants .assistant-code")'),
       "assistant pairing code",
@@ -100,7 +100,7 @@ export function assistantPilot({ session, cdp, evaluate, check, waitFor, open, u
         }),
       );
       const { result } = await response.json();
-      if (!result?.structuredContent || result.isError) throw new Error("Pilot failed at " + name);
+      if (!result?.structuredContent || result.isError) throw new Error("Assistant check failed at " + name);
       return result.structuredContent;
     }
     check(

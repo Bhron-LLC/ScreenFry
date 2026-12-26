@@ -54,7 +54,7 @@ export function oauthFlow(
       return post("/authorize", { flow, ...fields }, { cookie, origin: issuer, ...headers });
     }
     async function review(code: string, second = "") {
-      const preview = await submit({ action: "review", code, second });
+      const preview = await submit({ action: "review", chrome: code, safari: second });
       assert.equal(preview.status, 200);
       const html = await preview.text();
       const approved = nonce(html);

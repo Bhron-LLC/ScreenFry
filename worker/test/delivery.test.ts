@@ -88,9 +88,18 @@ test("Streamable HTTP authenticates discovery and tools, rejects cross-origin an
     { "MCP-Protocol-Version": version, "Mcp-Method": "server/discover" },
   );
   assert.match(await modern.text(), /"supportedVersions"/);
-  const { result } = (await (await rpc("tools/list")).json()) as {
-    result: { tools: { name: string }[] };
+  type Listed = {
+    name: string;
+    title: string;
+    annotations: Record<string, unknown>;
+    outputSchema: { type: string; required: string[] };
   };
+  const { result } = (await (await rpc("tools/list")).json()) as { result: { tools: Listed[] } };
+  for (const tool of result.tools) {
+    assert.ok(tool.title && tool.outputSchema.type === "object" && tool.outputSchema.required.length);
+    for (const hint of ["readOnlyHint", "destructiveHint", "openWorldHint"])
+      assert.equal(typeof tool.annotations[hint], "boolean");
+  }
   assert.deepEqual(
     result.tools.map((t) => t.name),
     [
@@ -254,6 +263,33 @@ test("a held check-in answers on a new edit, a lost grant or its time limit", as
   assert.deepEqual(revoked.body, { ready: true });
   assert.equal((await browser(random(), "wait")).status, 401);
   assert.equal((await browser(chrome, "wait", { extra: 1 })).status, 400);
+});
+
+test("a reviewer's simulated browser confirms at once and real browsers never do", async () => {
+  const env = fixture();
+  env.REVIEW_CODE = "ABCD-EF01-2345";
+  const { access } = await pair(env, {}, base, { chrome: env.REVIEW_CODE });
+  const real = await client(env);
+  const call = async (name: string, args: object) => {
+    const response = await post(env, "/mcp", access, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: args },
+    });
+    return ((await response.json()) as { result: { structuredContent: { results: unknown[] } } }).result
+      .structuredContent;
+  };
+  assert.deepEqual((await call("set_daily_limit", limit)).results, [
+    { browser: "chrome", status: "applied" },
+  ]);
+  assert.deepEqual((await call("remove_daily_limit", { site: "instagram" })).results, [
+    { browser: "chrome", status: "applied" },
+  ]);
+  assert.deepEqual(await real.pull(), []);
+  assert.deepEqual((await real.call("set_daily_limit", limit)).structuredContent.results, [
+    { browser: "chrome", status: "pending" },
+  ]);
 });
 
 test("a second grant cannot see receipts, read pending edits or forge delivery", async () => {

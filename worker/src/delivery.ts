@@ -1,6 +1,6 @@
 import type { BrowserKind } from "../../packages/shared-types/src/index.ts";
 import type { Change } from "../../packages/shared-types/src/assistant.ts";
-import { first, hash, json, random, rateLimit, rows, run, type Env } from "./db.ts";
+import { first, hash, json, random, rateLimit, rows, run, SIMULATED, type Env } from "./db.ts";
 
 export const retention = 30 * 86400_000;
 
@@ -34,6 +34,11 @@ export async function enqueue(
       SELECT (SELECT revision FROM requests WHERE id=?),i.browser,i.id,?,?,? ${targets}
       AND EXISTS (SELECT 1 FROM requests WHERE id=?)`,
     ).bind(id, restriction, JSON.stringify(change), until, grant, now, target, target, id),
+    // A reviewer's simulated browser confirms at once. No real installation can match.
+    env.DB.prepare(
+      `UPDATE deliveries SET status='applied',acknowledged_at=?
+      WHERE revision=(SELECT revision FROM requests WHERE id=?) AND installation_id LIKE ?`,
+    ).bind(now, id, SIMULATED + "%"),
   ]);
   const saved = key
     ? await first<{ id: string }>(

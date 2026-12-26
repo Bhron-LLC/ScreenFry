@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "screenfry": {
+      "type": "streamable-http",
+      "url": "https://screenfry-mcp.bhron.org/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://screenfry-mcp.bhron.org/authorize",
+            "tokenUrl": "https://screenfry-mcp.bhron.org/token",
+            "registrationUrl": "https://screenfry-mcp.bhron.org/register",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}

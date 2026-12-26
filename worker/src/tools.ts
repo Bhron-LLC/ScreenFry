@@ -38,6 +38,46 @@ const weekly = {
   end_minute: { ...minutes, description: "Exclusive. Earlier means overnight. Equal means all day." },
   time_zone: { type: "string", description: "IANA time zone matching the browser's local clock." },
 };
+const receipt = {
+  type: "object",
+  properties: {
+    requestId: { type: "string", format: "uuid" },
+    results: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          browser: { type: "string", enum: ["chrome", "safari"] },
+          status: {
+            type: "string",
+            enum: [
+              "pending",
+              "applied",
+              "password",
+              "permission",
+              "conflict",
+              "expired",
+              "superseded",
+              "disconnected",
+            ],
+          },
+        },
+        required: ["browser", "status"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["requestId", "results"],
+  additionalProperties: false,
+};
+const browserList = {
+  type: "object",
+  properties: {
+    browsers: { type: "array", items: { type: "string", enum: ["chrome", "safari"] } },
+  },
+  required: ["browsers"],
+  additionalProperties: false,
+};
 function tool(
   name: string,
   title: string,
@@ -45,6 +85,7 @@ function tool(
   properties: Fields,
   required: string[],
   readOnlyHint = false,
+  outputSchema: object = receipt,
 ) {
   return {
     name,
@@ -58,6 +99,7 @@ function tool(
     },
     securitySchemes: [{ type: "oauth2", scopes: ["screenfry:manage"] }],
     inputSchema: { type: "object", properties, required, additionalProperties: false },
+    outputSchema,
   };
 }
 export const tools = [
@@ -68,6 +110,7 @@ export const tools = [
     {},
     [],
     true,
+    browserList,
   ),
   tool(
     "get_request_status",
@@ -94,7 +137,7 @@ export const tools = [
   tool(
     "set_block_schedule",
     "Schedule a website block",
-    "Set or replace this site's one assistant block. For weekly blocks provide days, start_minute, end_minute and time_zone. For one-time blocks provide only start_at and end_at with offsets. Ask for missing work hours, days or zone.",
+    "Set or replace this site's one assistant block. For weekly blocks provide days, start_minute, end_minute and time_zone. For one-time blocks provide only start_at and end_at with offsets. To allow a site only during certain hours, block the remaining hours and say so. Ask for missing work hours, days or zone.",
     { ...edit, ...weekly, start_at: instant, end_at: instant },
     ["site"],
   ),
@@ -107,7 +150,7 @@ export const tools = [
   ),
 ];
 export const instructions =
-  "List browsers before changes. Describe the website, exact change and browsers for confirmation. Limits are per browser. Use a fresh operation_id for each intentional change and reuse it on retry. Ask which restriction if ambiguous. Never request a code or password in chat. Report results per browser, A change is first queued, and Chrome usually applies it within seconds while other browsers check in about once a minute. After each change call get_request_status, which waits for confirmation, and report that result instead of the initial pending status.";
+  "List browsers before changes. Describe the website, exact change and browsers for confirmation. Limits are per browser. Use a fresh operation_id for each intentional change and reuse it on retry. Ask which restriction if ambiguous. Never request a code or password in chat. Report results per browser. A change is first queued, and Chrome usually applies it within seconds while other browsers check in about once a minute. After each change call get_request_status, which waits for confirmation, and report that result instead of the initial pending status.";
 
 function date(value: unknown) {
   if (
@@ -235,7 +278,7 @@ export async function callTool(env: Env, grant: string, name: string, args: Fiel
   const queued = await enqueue(env, grant, browser, change, operation_id);
   if (!queued)
     return result(
-      "Requested browser missing. No changes made. Install a ScreenFry build with AI assistants in the requested browser. Chrome works without the Mac app. For Safari enable the extension in Safari Settings. Reconnect this assistant with fresh codes from Settings → AI assistants for every browser you want linked. Enter codes only on ScreenFry’s connection page.",
+      "Requested browser missing. No changes made. Install or update ScreenFry in the requested browser. Chrome works without the Mac app. For Safari enable the extension in Safari Settings. Reconnect this assistant with fresh codes from Settings → AI assistants for every browser you want linked. Enter codes only on ScreenFry’s connection page.",
     );
   // A repeated key reports the original receipt. Never describe a changed payload as applied.
   const description = queued.retry

@@ -13,10 +13,15 @@ export interface Env {
   };
   WRITES_ENABLED?: string;
   TEST_REDIRECT_URI?: string;
-  GEMINI_REDIRECT_URI?: string;
+  /** The exact callbacks Google Connected Console shows for this app, separated by spaces. */
+  GEMINI_REDIRECT_URIS?: string;
+  /** Secret 12-digit hex code that links store reviewers to a simulated browser. Unset disables it. */
+  REVIEW_CODE?: string;
   OPENAI_APPS_CHALLENGE?: string;
   GOOGLE_CONNECTED_APPS?: string;
 }
+/** Marks a store reviewer's simulated browser. Real ids are 64 hex digits. */
+export const SIMULATED = "simulated-";
 export function first<T>(env: Env, sql: string, ...args: Bind[]) {
   return env.DB.prepare(sql)
     .bind(...args)

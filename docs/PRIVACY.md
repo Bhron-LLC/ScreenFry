@@ -1,6 +1,6 @@
 # Privacy
 
-- Standard builds have no backend, accounts, analytics or extension network requests. The Mac app checks for updates. A separate pilot build offers an optional connection, described below.
+- ScreenFry has no accounts or analytics. The extension contacts a server only if you connect an AI assistant, described below. The Mac app checks for updates.
 - Local storage contains website controls, windows, earn goals, loadouts, daily usage, preferences and (if enabled) a salted settings-password verifier. The plaintext password is not saved.
 - The current extension page holds the entered settings password in memory until it closes, reloads or is locked. Protected messages stay inside the extension.
 - Content scripts read the page URL, selector attributes, selected X home tab, and audio/video playback state. They do not read page text, messages or form values.
@@ -11,9 +11,9 @@
 - **Share codes** are made on your Mac and only leave it if you copy and send one.
 - **Updates:** about once an hour the Mac app downloads ScreenFry's update feed (`appcast.xml`) from GitHub, and, when there's a newer version, the new installer. GitHub sees an ordinary download request (your IP address and the app's version in the user agent). Nothing about your settings or usage is sent.
 
-## Optional AI assistants in the private pilot
+## Optional AI assistants
 
-Until you choose **Get pairing code**, the extension sends nothing to the assistant service. To connect, ScreenFry sends the browser type and a random installation credential to a separate Cloudflare Worker. Enter the five-minute, single-use code only on the ScreenFry consent page. Approve the assistant and browsers shown there. A different assistant needs new codes. A connection can both strengthen and relax restrictions. If you set a password, you must unlock ScreenFry locally and choose **Check now** to apply changes.
+Until you choose **Get Chrome code** or **Get Safari code**, the extension sends nothing to the assistant service. To connect, ScreenFry sends the browser type and a random installation credential to ScreenFry’s server, a dedicated Cloudflare Worker at `screenfry-mcp.bhron.org`. Enter the five-minute, single-use code only on the ScreenFry consent page. Approve the assistant and browsers shown there. A different assistant needs new codes. A connection can both strengthen and relax restrictions. If you set a password, you must unlock ScreenFry locally and choose **Check now** to apply changes.
 
 - The service receives the website you name, the requested daily minutes or schedule and time zone or removal, the target browsers and an optional retry identifier. It receives delivery reports, including whether a password or website permission is needed. It does not receive your full setup, browsing history, usage counters or settings password. The assistant provider handles your conversation under its own privacy terms.
 - Each linked browser checks on startup and about once per minute when running. Chrome also keeps a request open while the computer is unlocked, so changes arrive sooner. That request carries only the installation credential. The connection page checks more often while pairing. The service stores browser type, permission links, random IDs and credential hashes. Access tokens last one hour. Grants expire after 90 days without token renewal. Codes are stored as hashes. Authorization flows last up to five minutes and authorization codes last one minute.

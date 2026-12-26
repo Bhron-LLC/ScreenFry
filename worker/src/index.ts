@@ -6,7 +6,7 @@ import { callTool, instructions, tools } from "./tools.ts";
 const modern = "2026-07-28";
 const legacy = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const supported = [modern, ...legacy];
-const serverInfo = { name: "screenfry", version: "0.1.0" };
+const serverInfo = { name: "screenfry", title: "ScreenFry", version: "1.0.0" };
 const capabilities = { tools: {} };
 function object(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === "object" && !Array.isArray(v);
@@ -15,7 +15,7 @@ function object(v: unknown): v is Record<string, unknown> {
 // Stateless Streamable HTTP, single JSON responses. No open event stream or server sessions.
 async function mcp(request: Request, env: Env, origin: string) {
   const source = request.headers.get("origin");
-  if (source !== null && ![origin, "https://chatgpt.com", "https://gemini.google.com"].includes(source))
+  if (source !== null && ![origin, "https://chatgpt.com", "https://claude.ai", "https://gemini.google.com"].includes(source))
     return json({ error: "forbidden" }, 403);
   const grant = await authenticate(request, env);
   if (!grant)

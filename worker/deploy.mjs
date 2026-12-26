@@ -1,7 +1,8 @@
-// This package owns exactly one workers.dev service and a separate D1 database.
+// This package owns exactly one Worker, its own bhron.org subdomain and a separate D1 database.
 // Never infer a target from a parent directory, the website, or a command-line argument.
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { productionOrigin } from "../scripts/assistant-origin.mjs";
 
 process.chdir(import.meta.dirname);
 const local = "wrangler.json",
@@ -41,6 +42,8 @@ if (!dry) {
   if (!found || !/^[a-f0-9-]{36}$/i.test(found.uuid))
     throw Error("Cannot locate the ScreenFry database.");
   db.database_id = found.uuid;
+  // Cloudflare creates this address and its certificate. The workers.dev address keeps working.
+  config.routes = [{ pattern: new URL(productionOrigin).hostname, custom_domain: true }];
   if (process.env.SCREENFRY_PAUSE_WRITES === "1") config.vars.WRITES_ENABLED = "false";
   writeFileSync(remote, JSON.stringify(config, null, 2) + "\n");
   cli(["d1", "migrations", "apply", "DB", "--remote", "--config", remote]);

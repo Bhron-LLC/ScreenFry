@@ -1,0 +1,102 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "screenfry",
+  "version": "1.0.0",
+  "description": "Set daily website limits and scheduled blocks in your own Chrome and Safari through ScreenFry.",
+  "author": {
+    "name": "Bhron",
+    "email": "info@bhron.org",
+    "url": "https://bhron.org"
+  },
+  "homepage": "https://bhron.org/screenfry/",
+  "repository": "https://github.com/Bhron-LLC/ScreenFry",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "productivity",
+    "focus",
+    "website limits",
+    "screen time"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "ScreenFry",
+        "shortDescription": "Set website limits and blocks",
+        "longDescription": "ScreenFry is a free browser extension that limits distracting websites. Connect it to set, change or remove daily time limits and scheduled blocks in your own Chrome and Safari by asking.\n\nIt works with YouTube, Instagram, X, Reddit, Substack, TikTok, Facebook, LinkedIn and Quora. ScreenFry must be installed in each browser you connect. There is no account: you link a browser with a one-time code from ScreenFry's settings. Each browser keeps its own limits and time.\n\nThe connection can't see your browsing history, the time you've used or your settings password.",
+        "developerName": "Bhron",
+        "category": "Productivity",
+        "capabilities": [
+          "Set or remove a daily time limit for a website",
+          "Schedule or remove a website block",
+          "Confirm that each linked browser applied a change"
+        ],
+        "websiteURL": "https://bhron.org/screenfry/",
+        "supportURL": "https://bhron.org/screenfry/support/",
+        "privacyPolicyURL": "https://bhron.org/screenfry/privacy/",
+        "termsOfServiceURL": "https://bhron.org/screenfry/terms/",
+        "defaultPrompt": [
+          "Limit Instagram to 20 minutes a day.",
+          "Block X on weekdays from 9 am to 5 pm.",
+          "Remove my daily limit on YouTube in Chrome."
+        ],
+        "brandColor": "#BD3F0D",
+        "brandColorDark": "#FF8A5B",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "See linked browsers",
+              "prompt": "Which browsers is ScreenFry connected to?",
+              "tools_triggered": "list_browsers",
+              "expected_behavior": "Names Chrome and Safari. No usage, history or settings are returned."
+            },
+            {
+              "description": "Set a daily limit",
+              "prompt": "Limit Instagram to 20 minutes a day.",
+              "tools_triggered": "list_browsers, set_daily_limit, get_request_status",
+              "expected_behavior": "Sets 20 minutes a day in each linked browser and reports the result for each. Says the browsers count time separately."
+            },
+            {
+              "description": "Change one browser only",
+              "prompt": "Remove the Instagram daily limit in Chrome only.",
+              "tools_triggered": "remove_daily_limit, get_request_status",
+              "expected_behavior": "Removes the daily limit in Chrome and reports Chrome's result. Safari is not changed."
+            },
+            {
+              "description": "Schedule a weekly block",
+              "prompt": "Block X on weekdays from 9 am to 5 pm Eastern time.",
+              "tools_triggered": "list_browsers, set_block_schedule, get_request_status",
+              "expected_behavior": "Schedules a block for Monday to Friday, 9:00 to 17:00, America/New_York, and reports the result for each browser."
+            },
+            {
+              "description": "Remove a scheduled block",
+              "prompt": "Remove the X block you scheduled.",
+              "tools_triggered": "remove_block_schedule, get_request_status",
+              "expected_behavior": "Removes only the block the assistant scheduled for X and reports the result for each browser."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Missing details: ScreenFry should ask for the days, hours and time zone before changing anything.",
+              "prompt": "Block X during my work hours."
+            },
+            {
+              "description": "Data it does not have: ScreenFry cannot see browsing history or usage and should say so.",
+              "prompt": "Which YouTube videos did I watch yesterday, and for how long?"
+            },
+            {
+              "description": "Unsupported website: ScreenFry covers nine named websites and should not claim to block another.",
+              "prompt": "Use ScreenFry to block netflix.com."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "First release. Set, change and remove daily website limits and scheduled blocks in linked Chrome and Safari browsers."
+      }
+    }
+  }
+}

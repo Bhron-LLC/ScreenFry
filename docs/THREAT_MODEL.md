@@ -8,7 +8,7 @@ ScreenFry is a browser productivity tool. It applies selected controls while the
 - Independent feed/button choices, Shorts/Reels URL blocking and playback suppression in recognized short-form players.
 - Optional password checks on all user mutations: site rules, windows, feed settings, preferences, password replacement/removal and reset.
 - Web-page content scripts can report media status and request policy decisions; they cannot change settings.
-- No temporary visits, PIN bypasses or commitment dates. The private assistant pilot queues requested edits until the browser checks in.
+- No temporary visits, PIN bypasses or commitment dates. AI assistants queue requested edits until the browser checks in.
 
 ## Browser and device boundaries
 
@@ -24,8 +24,8 @@ Recognized Shorts/Reels routes and player markup are blocked rather than rewritt
 
 Long checkpoint gaps are capped at 90 seconds to avoid charging extended sleep/suspension. This can undercount real playback during an unusually long worker or system suspension. Chrome uses network/tab redirects. Safari renders a local modal notice and pauses media, avoiding stalled cross-scheme navigation; the underlying hidden document can still fetch resources. This is not a network firewall or proof of a data leak. Safari runtime behavior needs manual testing beyond compilation and isolated fixtures. TikTok's linked-video guard covers recognized direct video paths, player controls and SPA route changes; website markup changes or opaque players may require selector updates.
 
-## Assistant pilot trust boundary
+## AI assistant trust boundary
 
 Granting an assistant permits it to remove and loosen limits as well as set them. A compromised Worker could issue edits on linked installations. Core still validates the exact site and setting, checks local passwords and preserves unrelated rules. The extension does not download code. Local enforcement continues during outages and when remote delivery is paused. Device clock errors can affect which edit wins.
 
-The consent page uses fixed callback addresses, a same-origin form, a short-lived HTTP-only cookie, a single-use form token and clickjacking restrictions. Pairing codes are bearer secrets. Never paste them in chat or follow an unsolicited pairing request. OAuth grants require S256 PKCE. Access tokens, installation credentials and codes are stored as hashes on the server. Confidential Gemini refresh tokens are stable. Other refresh tokens rotate, with family revocation on replay. Disconnection and expiry stop new pulls, but cannot reverse an in-flight or completed change. Review the OAuth implementation independently before opening the pilot to external users.
+The consent page uses fixed callback addresses, a same-origin form, a short-lived HTTP-only cookie, a single-use form token and clickjacking restrictions. Pairing codes are bearer secrets. Never paste them in chat or follow an unsolicited pairing request. OAuth grants require S256 PKCE. Access tokens, installation credentials and codes are stored as hashes on the server. Confidential Gemini refresh tokens are stable. Other refresh tokens rotate, with family revocation on replay. Disconnection and expiry stop new pulls, but cannot reverse an in-flight or completed change. The optional `REVIEW_CODE` secret can link only new simulated browsers, never a real one. The OAuth implementation has not had an independent review. Get one before the public release.

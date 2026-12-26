@@ -7,6 +7,7 @@ declare const __ASSISTANT_ORIGIN__: string;
 
 export function Assistants({ protectedSettings }: { protectedSettings: boolean }) {
   const browser = detectBrowser() === "safari" ? "Safari" : "Chrome";
+  const other = browser === "Safari" ? "Chrome" : "Safari";
   const [status, setStatus] = useState<AssistantStatus>();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -106,17 +107,28 @@ export function Assistants({ protectedSettings }: { protectedSettings: boolean }
       ))}
       <details open={!linked || remaining > 0}>
         <summary>Connect an assistant</summary>
-        <p className="muted">
-          Add <code>{__ASSISTANT_ORIGIN__}/mcp</code> in your assistant’s connector settings. Enter the
-          one-time code only on ScreenFry’s connection page at{" "}
-          <strong>{new URL(__ASSISTANT_ORIGIN__).hostname}</strong>. Never share it in chat. To include
-          both browsers, get a code in each and enter both before approving.
-        </p>
+        <ol className="muted">
+          <li>
+            Add ScreenFry in your assistant. If it asks for a server address, use{" "}
+            <code>{__ASSISTANT_ORIGIN__}/mcp</code>
+          </li>
+          <li>
+            ScreenFry’s connection page opens at{" "}
+            <strong>{new URL(__ASSISTANT_ORIGIN__).hostname}</strong>, with a box for each browser.
+          </li>
+          <li>
+            Get your {browser} code here and enter it in the <strong>{browser} code</strong> box. To
+            connect {other} too, open ScreenFry in {other} and get its own code there.
+          </li>
+        </ol>
+        <p className="muted">Enter codes only on that page, never in chat.</p>
         {remaining > 0 && status?.code && (
           <div className="setting-row">
             <div>
-              <strong>{browser} pairing code</strong>
-              <p className="muted">Expires in {formatCountdown(remaining)}</p>
+              <strong>{browser} code</strong>
+              <p className="muted">
+                For the {browser} code box. Expires in {formatCountdown(remaining)}
+              </p>
             </div>
             <code className="assistant-code">{status.code}</code>
           </div>
@@ -126,7 +138,7 @@ export function Assistants({ protectedSettings }: { protectedSettings: boolean }
           disabled={!status || busy || Boolean(remaining > 0 && status.code)}
           onClick={() => void perform({ type: "ASSISTANT", action: "pair" })}
         >
-          Get pairing code
+          Get {browser} code
         </button>
       </details>
       {status && (linked || status.expiresAt) && (

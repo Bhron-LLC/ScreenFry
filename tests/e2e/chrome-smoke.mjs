@@ -40,7 +40,7 @@ const chrome = spawn(
 let nextId = 0,
   buffer = "",
   chromeErrors = "";
-let pilot;
+let assistants;
 const pending = new Map(),
   contexts = [];
 chrome.stderr.on("data", (d) => {
@@ -62,8 +62,8 @@ chrome.stdio[4].on("data", (chunk) => {
     const msg = JSON.parse(buffer.slice(0, i));
     buffer = buffer.slice(i + 1);
     if (msg.method === "Fetch.requestPaused") {
-      if (pilot && msg.sessionId === pilot.session) {
-        void pilot.respond(msg.params);
+      if (assistants && msg.sessionId === assistants.session) {
+        void assistants.respond(msg.params);
         continue;
       }
       const video =
@@ -798,9 +798,9 @@ try {
   const workerSession = await attach(workerTarget.targetId);
   if (process.env.SCREENFRY_MCP_ORIGIN === "https://screenfry-mcp.test.workers.dev" ||
       process.env.SCREENFRY_TEST_LIVE === "1") {
-    const { assistantPilot } = await import("./assistant-pilot.mjs");
-    pilot = assistantPilot({ session: workerSession, cdp, evaluate, check, waitFor, open, urlOf });
-    await pilot.enable();
+    const { assistantChecks } = await import("./assistants.mjs");
+    assistants = assistantChecks({ session: workerSession, cdp, evaluate, check, waitFor, open, urlOf });
+    await assistants.enable();
   }
   const tiktokTabId = await evaluate(
     controller.session,
@@ -1183,7 +1183,7 @@ try {
   );
   await sleep(150);
   await screenshot(controller, "settings.png");
-  if (pilot) await pilot.run(controller.session, send, getState);
+  if (assistants) await assistants.run(controller.session, send, getState);
   const popup = await open(`chrome-extension://${extId}/popup.html`);
   await screenshot(popup, "popup.png", 400, 900);
   check(

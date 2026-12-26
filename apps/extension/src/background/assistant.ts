@@ -25,8 +25,8 @@ interface Vault {
 }
 const database = "screenfry-assistants";
 
-/** A reset from a regular build must also forget a previous pilot connection. */
-export function eraseAssistantStorage(): Promise<void> {
+/** Also forgets connections made through an earlier server address. */
+function eraseAssistantStorage(): Promise<void> {
   return new Promise((resolve, reject) => {
     const deletion = indexedDB.deleteDatabase(database);
     deletion.onsuccess = () => resolve();

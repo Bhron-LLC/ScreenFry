@@ -59,8 +59,8 @@ if (
   /^export\s/m.test(content)
 )
   errors.push("content.js must be a classic script without import/export");
-// Only the shared background can read packaged build metadata. A pilot can also
-// POST to its single compile-time origin. Check chunks too, not just entry points.
+// Only the shared background can read packaged build metadata. It can also
+// POST to the single compile-time assistant server. Check chunks too, not just entry points.
 const ownManifestRead = /\bfetch\(\s*chrome\.runtime\.getURL\(\s*["'`](?:manifest|build)\.json["'`]\s*\)/g;
 const network = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/;
 // Bundling can inline a dependency into the background. Check the source owner too.
@@ -81,18 +81,16 @@ for (const file of readdirSync(new URL("assets/", dist)).filter(f => f.endsWith(
   let source = read(path);
   if (path === manifest.background.service_worker) {
     source = source.replace(ownManifestRead, "");
-    if (assistantOrigin) {
-      source = source.replace(/\bfetch\((["'`])([^"'`]+)\1\+[\w$]+,\{method:(["'`])POST\3,credentials:(["'`])omit\4,redirect:(["'`])error\5/g,
-        (call, _quote, url) => {
-          if (url !== assistantOrigin + "/v1/browser/") return call;
-          remoteCalls++;
-          return "";
-        });
-    }
+    source = source.replace(/\bfetch\((["'`])([^"'`]+)\1\+[\w$]+,\{method:(["'`])POST\3,credentials:(["'`])omit\4,redirect:(["'`])error\5/g,
+      (call, _quote, url) => {
+        if (url !== assistantOrigin + "/v1/browser/") return call;
+        remoteCalls++;
+        return "";
+      });
   }
   if (network.test(source)) errors.push("Unexpected network access in " + path);
 }
-if (remoteCalls !== Number(Boolean(assistantOrigin)))
+if (remoteCalls !== 1)
   errors.push("Unexpected number of assistant network calls");
 if (errors.length) {
   console.error(`Build verification failed:\n- ${errors.join("\n- ")}`);
