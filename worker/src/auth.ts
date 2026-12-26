@@ -124,7 +124,7 @@ function page(content: string, redirect: string, status = 200, cookie?: string) 
   return new Response(
     `<!doctype html><html lang="en"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Connect ScreenFry</title><style>
+    <title>Connect ScreenFry</title><link rel="icon" href="/icon.png"><style>
     *{box-sizing:border-box}body{margin:0;padding:1rem;background:#f8f3ec;color:#261e18;
     display:grid;place-items:center;min-height:100svh;font:1rem/1.5 system-ui,sans-serif}
     main{max-width:30rem;padding:clamp(1.3rem,5vw,2.2rem);background:#fffdf9;border:1px solid #ebe2d7;
@@ -143,7 +143,7 @@ function page(content: string, redirect: string, status = 200, cookie?: string) 
         "Cache-Control": "no-store",
         "Referrer-Policy": "strict-origin",
         "X-Frame-Options": "DENY",
-        "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' ${new URL(redirect).origin}`,
+        "Content-Security-Policy": `default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' ${new URL(redirect).origin}`,
         ...(cookie && {
           "Set-Cookie": `__Host-screenfry=${cookie}; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=300`,
         }),

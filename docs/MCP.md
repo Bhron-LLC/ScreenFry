@@ -32,6 +32,8 @@ Sign in to the Cloudflare account that holds `bhron.org` and the existing `scree
 
 Deploy the Worker before releasing an extension that needs it. The address is fixed in [`scripts/assistant-origin.mjs`](../scripts/assistant-origin.mjs): browsers keep their connection by it, and OpenAI and Google verify it, so changing it disconnects everyone. The older `workers.dev` address reaches the same service, for browsers connected before the move. They need to connect once more after updating.
 
+The server sends the ScreenFry icon with its name when an assistant connects, and serves it as the address’s website icon. Assistants decide whether to show it for a custom connector.
+
 Check it from outside Cloudflare:
 
 ```sh

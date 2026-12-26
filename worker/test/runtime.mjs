@@ -27,6 +27,9 @@ async function send(path, token, body) {
   assert.equal(response.status, 200, path);
   return response.json();
 }
+const icon = await flow.send("/icon.png");
+assert.equal(icon.headers.get("content-type"), "image/png");
+assert.ok((await icon.arrayBuffer()).byteLength > 1000);
 const install = random();
 const browser = (path, args = {}) => send("/v1/browser/" + path, install, args);
 const { code } = await browser("pair", { browser: "chrome" });

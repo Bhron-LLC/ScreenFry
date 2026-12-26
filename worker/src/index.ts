@@ -1,6 +1,7 @@
 import { auth, authenticate, cleanupAuth } from "./auth.ts";
 import { json, type Env } from "./db.ts";
 import { browser, cleanupDelivery } from "./delivery.ts";
+import { iconPaths, iconResponse, icons } from "./icon.ts";
 import { callTool, instructions, tools } from "./tools.ts";
 
 const modern = "2026-07-28";
@@ -54,7 +55,9 @@ async function mcp(request: Request, env: Env, origin: string) {
       headerName !== params.name)
   )
     return fail(-32020, "Header mismatch");
-  const ok = (data: object) =>
+  // Clients read the icons once, when they connect. Leave them out of every other reply.
+  const identity = { ...serverInfo, icons: icons(origin), websiteUrl: "https://bhron.org/screenfry/" };
+  const ok = (data: object, info: object = serverInfo) =>
     json({
       jsonrpc: "2.0",
       id,
@@ -62,19 +65,19 @@ async function mcp(request: Request, env: Env, origin: string) {
         version === modern
           ? {
               resultType: "complete",
-              _meta: { "io.modelcontextprotocol/serverInfo": serverInfo },
+              _meta: { "io.modelcontextprotocol/serverInfo": info },
               ...data,
             }
           : data,
     });
   switch (method) {
     case "server/discover":
-      return ok({ supportedVersions: supported, capabilities, instructions });
+      return ok({ supportedVersions: supported, capabilities, instructions }, identity);
     case "initialize":
       return ok({
         protocolVersion: legacy.find((v) => v === params.protocolVersion) ?? legacy[0],
         capabilities,
-        serverInfo,
+        serverInfo: identity,
         instructions,
       });
     case "ping":
@@ -135,6 +138,7 @@ async function route(request: Request, env: Env) {
     env.GOOGLE_CONNECTED_APPS
   )
     return json(JSON.parse(env.GOOGLE_CONNECTED_APPS));
+  if (request.method === "GET" && iconPaths.includes(pathname)) return iconResponse();
   if (pathname === "/mcp") return mcp(request, env, origin);
   if (pathname.startsWith("/v1/browser/"))
     return browser(request, env, pathname.slice("/v1/browser/".length));

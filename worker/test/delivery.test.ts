@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import worker from "../src/index.ts";
 import { first, random, run, type Env } from "../src/db.ts";
@@ -111,6 +112,26 @@ test("Streamable HTTP authenticates discovery and tools, rejects cross-origin an
       "remove_block_schedule",
     ],
   );
+});
+
+test("the ScreenFry icon reaches clients when they connect and matches the extension's", async () => {
+  const env = fixture();
+  const { rpc } = await client(env);
+  const packaged = (size: number) =>
+    readFileSync(new URL(`../../apps/extension/public/icons/icon-${size}.png`, import.meta.url));
+  const reply = (await (await rpc("initialize", { protocolVersion: "2025-11-25" })).json()) as {
+    result: { serverInfo: { title: string; icons: { src: string }[] } };
+  };
+  const { title, icons } = reply.result.serverInfo;
+  assert.equal(title, "ScreenFry");
+  assert.ok(icons[0].src.length < 10_000);
+  assert.deepEqual(Buffer.from(icons[0].src.split(",")[1], "base64"), packaged(64));
+  for (const url of [icons[1].src, base + "/favicon.ico", base + "/favicon.png"]) {
+    const response = await worker.fetch(new Request(url), env);
+    assert.equal(response.headers.get("content-type"), "image/png");
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), packaged(128));
+  }
+  assert.doesNotMatch(await (await rpc("tools/list")).text(), /base64/);
 });
 
 test("missing targets and ambiguous or malformed changes never edit a different browser", async () => {
