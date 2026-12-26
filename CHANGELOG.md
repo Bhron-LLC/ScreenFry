@@ -7,6 +7,8 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+- **Private pilot.** Connect an assistant from Settings to change daily limits and scheduled blocks in Chrome or Safari. Each browser keeps its own time and settings password. The option is off in standard builds.
+
 ## 1.2.1
 
 - **Weekly report.** A new Weekly report page in ScreenFry's settings shows your week, Monday to Sunday: total time on each website, the daily average, your busiest day, the change from the week before and what that pace adds up to in a year. It also puts the time in perspective ("You could have watched Shrek 5 times back to back and still had about 30 minutes left"). Hover over a day to see its time on each website, and go back through earlier weeks with the arrows. It's built from the time ScreenFry already counts and stays in the browser.

@@ -26,7 +26,11 @@ export function recordLocalEdits(
     if (before.windows !== after.windows) {
       // Manually created windows are independent even if they cover the same site.
       const key = blockId(id);
-      changed(key, before.windows.find((w) => w.id === key), after.windows.find((w) => w.id === key));
+      changed(
+        key,
+        before.windows.find((w) => w.id === key),
+        after.windows.find((w) => w.id === key),
+      );
     }
   }
 }

@@ -13,33 +13,43 @@ export function Assistants({ protectedSettings }: { protectedSettings: boolean }
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now);
   const active = useRef(false);
-  const perform = useCallback(async (request: AssistantRequest) => {
-    if (active.current) return;
-    active.current = true;
-    setBusy(true);
-    const passive = request.action === "status" || request.action === "wait";
-    if (!passive) {
-      setNote("");
-      setError("");
-    }
-    const response = await send<AssistantStatus>({ ...request, password: passive ? "" : undefined });
-    active.current = false;
-    setBusy(false);
-    if (!response.ok) return setError(response.error);
-    const result = response.data;
-    setStatus((previous) => ({
-      ...result,
-      code: result.code ?? (result.expiresAt === previous?.expiresAt ? previous?.code : undefined),
-    }));
-    if (request.action === "check" && !result.offline) {
-      if (result.conflict) setError("A local change or conflicting schedule prevented an edit. Review your settings before trying again.");
-      else if (result.applied) setNote("Applied the latest changes in " + browser + ".");
-      else if (!result.permission && !result.password)
-        setNote(result.grants.length ? "No pending changes." : "Waiting for approval on the connection page.");
-    }
-    if (request.action === "disconnect" && !result.offline)
-      setNote("Disconnected in " + browser + ". Your current website settings haven’t changed.");
-  }, [browser]);
+  const perform = useCallback(
+    async (request: AssistantRequest) => {
+      if (active.current) return;
+      active.current = true;
+      setBusy(true);
+      const passive = request.action === "status" || request.action === "wait";
+      if (!passive) {
+        setNote("");
+        setError("");
+      }
+      const response = await send<AssistantStatus>({ ...request, password: passive ? "" : undefined });
+      active.current = false;
+      setBusy(false);
+      if (!response.ok) return setError(response.error);
+      const result = response.data;
+      setStatus((previous) => ({
+        ...result,
+        code: result.code ?? (result.expiresAt === previous?.expiresAt ? previous?.code : undefined),
+      }));
+      if (request.action === "check" && !result.offline) {
+        if (result.conflict)
+          setError(
+            "A local change or conflicting schedule prevented an edit. Review your settings before trying again.",
+          );
+        else if (result.applied) setNote("Applied the latest changes in " + browser + ".");
+        else if (!result.permission && !result.password)
+          setNote(
+            result.grants.length
+              ? "No pending changes."
+              : "Waiting for approval on the connection page.",
+          );
+      }
+      if (request.action === "disconnect" && !result.offline)
+        setNote("Disconnected in " + browser + ". Your current website settings haven’t changed.");
+    },
+    [browser],
+  );
 
   useEffect(() => {
     void perform({ type: "ASSISTANT", action: "status" });
@@ -68,11 +78,16 @@ export function Assistants({ protectedSettings }: { protectedSettings: boolean }
   const remaining = (status?.expiresAt ?? 0) - now;
   return (
     <section className="card settings-block" id="assistants">
-      <h2>AI assistants <span className={linked ? "pill good" : "pill subtle"}>{linked ? "Connected" : "Optional"}</span></h2>
+      <h2>
+        AI assistants{" "}
+        <span className={linked ? "pill good" : "pill subtle"}>
+          {linked ? "Connected" : "Optional"}
+        </span>
+      </h2>
       <p className="muted">
         Let an assistant set, change or remove daily limits and scheduled blocks in {browser}.
-        ScreenFry’s server handles the websites and changes you request and the delivery status.
-        Your usage, browsing history and password stay on this device.{" "}
+        ScreenFry’s server handles the websites and changes you request and the delivery status. Your
+        usage, browsing history and password stay on this device.{" "}
         {protectedSettings
           ? "Unlock settings here and choose Check now to apply pending changes."
           : "Changes apply automatically while connected."}
@@ -92,10 +107,10 @@ export function Assistants({ protectedSettings }: { protectedSettings: boolean }
       <details open={!linked || remaining > 0}>
         <summary>Connect an assistant</summary>
         <p className="muted">
-          Add <code>{__ASSISTANT_ORIGIN__}/mcp</code> in your assistant’s connector settings.
-          Enter the one-time code only on ScreenFry’s connection page at{" "}
-          <strong>{new URL(__ASSISTANT_ORIGIN__).hostname}</strong>. Never share it in chat.
-          To include both browsers, get a code in each and enter both before approving.
+          Add <code>{__ASSISTANT_ORIGIN__}/mcp</code> in your assistant’s connector settings. Enter the
+          one-time code only on ScreenFry’s connection page at{" "}
+          <strong>{new URL(__ASSISTANT_ORIGIN__).hostname}</strong>. Never share it in chat. To include
+          both browsers, get a code in each and enter both before approving.
         </p>
         {remaining > 0 && status?.code && (
           <div className="setting-row">
@@ -133,11 +148,24 @@ export function Assistants({ protectedSettings }: { protectedSettings: boolean }
         </div>
       )}
       <div role="status">
-        {status?.permission && <p className="error">Allow ScreenFry access to the requested websites in {browser}, then choose Check now.</p>}
-        {status?.password && <p>Changes are waiting for your settings password. Choose Check now to apply the latest requests.</p>}
-        {status?.offline && <p className="error">{linked || remaining > 0
-          ? "Can’t reach ScreenFry. Your local controls still work. We’ll try again."
-          : "Disconnected locally. Remove ScreenFry in your assistant’s settings to finish disconnecting."}</p>}
+        {status?.permission && (
+          <p className="error">
+            Allow ScreenFry access to the requested websites in {browser}, then choose Check now.
+          </p>
+        )}
+        {status?.password && (
+          <p>
+            Changes are waiting for your settings password. Choose Check now to apply the latest
+            requests.
+          </p>
+        )}
+        {status?.offline && (
+          <p className="error">
+            {linked || remaining > 0
+              ? "Can’t reach ScreenFry. Your local controls still work. We’ll try again."
+              : "Disconnected locally. Remove ScreenFry in your assistant’s settings to finish disconnecting."}
+          </p>
+        )}
         {error && <p className="error">{error}</p>}
         {note && <p>{note}</p>}
       </div>

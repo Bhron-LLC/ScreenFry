@@ -320,3 +320,16 @@ The local change uses `declarativeNetRequestWithHostAccess`, required by Apple f
 Node 24.14.0 and `npm ci` succeeded. `npm run check` passed 63 tests, typecheck and build; the isolated Chrome suite finished 43 passed, zero failed. Safari 0.3.2 was rebuilt under `/tmp/screenfry-safari-032`, signature/package-verified, installed in place and verified again. Its containing app reported enabled; one persistent 0.3.2 extension copy was registered.
 
 Live Chrome showed the hidden YouTube feed/Notifications. Clicking the still-visible Shorts navigation entry reached a blocked URL labeled YouTube Shorts. The bare `/shorts` navigation selector remains a follow-up. Safari's clock and homepage hiding survived reboot before the update. After the update, direct Shorts and ordinary search attempts stayed in loading states without verified destination/content; these checks remain inconclusive. Test tabs were closed. No automated access to the previously denied installed-extension settings was attempted.
+
+## Optional assistant build
+
+Run the standard checks first, then the pilot smoke test with its isolated Worker fixture. The two Chrome builds use the same directory and must run one after another.
+
+```sh
+npm run check
+npm run test:e2e
+SCREENFRY_MCP_ORIGIN=https://screenfry-mcp.test.workers.dev npm run test:e2e
+npm run build:safari
+```
+
+The test hostname is only for CI. The Chrome harness intercepts the test worker's requests, uses synthetic pairing and checks real Chrome blocking. Server tests also cover PKCE, refresh, revocation, browser isolation and late acknowledgements. Cross-browser Vitest tests use simulated browser APIs. The separate Worker CI job exercises both migrations, consent, delivery and disconnection in local Wrangler and D1. For release checks including live Safari, see [MCP](MCP.md).

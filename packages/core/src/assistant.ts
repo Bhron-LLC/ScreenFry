@@ -6,7 +6,8 @@ import { blockId, limitId } from "./restriction-edits";
 import { defaultRules } from "./sites";
 
 type Result = "applied" | "conflict" | "expired";
-const keyFor = (change: Change) => change.kind === "limit" ? limitId(change.site) : blockId(change.site);
+const keyFor = (change: Change) =>
+  change.kind === "limit" ? limitId(change.site) : blockId(change.site);
 
 function applyChange(state: AppState, change: Change, now: number): Result {
   const site = defaultRules().find((r) => r.id === change.site);
@@ -18,10 +19,13 @@ function applyChange(state: AppState, change: Change, now: number): Result {
     const existing = state.rules.find((r) => r.domains.includes(site.domains[0]));
     if (!existing || !onlySite(existing.domains)) return "conflict";
     if (!existing.enabled && change.minutes !== null) return "conflict";
-    const { rule } = sanitizeRule({
-      ...existing,
-      dailyAllowance: change.minutes === null ? undefined : { defaultMinutes: change.minutes },
-    }, now);
+    const { rule } = sanitizeRule(
+      {
+        ...existing,
+        dailyAllowance: change.minutes === null ? undefined : { defaultMinutes: change.minutes },
+      },
+      now,
+    );
     if (!rule) return "conflict";
     // Keep ids (and all usage keyed by them), feed controls, manual blocks and timers.
     existing.dailyAllowance = rule.dailyAllowance;
@@ -53,9 +57,7 @@ function applyChange(state: AppState, change: Change, now: number): Result {
     mode: "block",
     domains: site.domains,
     enabled: true,
-    ...("startAt" in schedule
-      ? { once: schedule, days: [], startMinute: 0, endMinute: 0 }
-      : schedule),
+    ...("startAt" in schedule ? { once: schedule, days: [], startMinute: 0, endMinute: 0 } : schedule),
   });
   if (!window || windowConflicts(others, window, now).length) return "conflict";
   state.windows = [...others, window];
@@ -66,7 +68,10 @@ function applyChange(state: AppState, change: Change, now: number): Result {
  * Save the result and the edit together. A lost acknowledgement can then be retried
  * after the background worker sleeps without changing settings or usage a second time.
  */
-export async function applyDelivery(ctx: ActionContext, delivery: Delivery): Promise<Result | "password"> {
+export async function applyDelivery(
+  ctx: ActionContext,
+  delivery: Delivery,
+): Promise<Result | "password"> {
   if (!isDelivery(delivery)) return "conflict";
   const { change, revision, createdAt } = delivery;
   const key = keyFor(change);
@@ -84,19 +89,24 @@ export async function applyDelivery(ctx: ActionContext, delivery: Delivery): Pro
   if (saved.settingsPassword && !ctx.password) return "password";
 
   let result: Result = "conflict";
-  const update = await protectedUpdate(ctx, (state) => {
-    const duplicate = replay(state);
-    if (duplicate) {
-      result = duplicate;
+  const update = await protectedUpdate(
+    ctx,
+    (state) => {
+      const duplicate = replay(state);
+      if (duplicate) {
+        result = duplicate;
+        return state;
+      }
+      const edits = (state.restrictionEdits ??= {});
+      const entry = (edits[key] ??= {});
+      result =
+        entry.localAt !== undefined && entry.localAt >= createdAt
+          ? "conflict"
+          : applyChange(state, change, ctx.now());
+      entry.receipt = { revision, result };
       return state;
-    }
-    const edits = (state.restrictionEdits ??= {});
-    const entry = (edits[key] ??= {});
-    result = entry.localAt !== undefined && entry.localAt >= createdAt
-      ? "conflict"
-      : applyChange(state, change, ctx.now());
-    entry.receipt = { revision, result };
-    return state;
-  }, "delivery");
+    },
+    "delivery",
+  );
   return update.ok ? result : "password";
 }

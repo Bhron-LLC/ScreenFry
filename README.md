@@ -114,7 +114,9 @@ Details are in [Distribution](docs/DISTRIBUTION.md).
 
 ## Privacy
 
-ScreenFry has no account, server or analytics. Settings and usage stay in each browser on your Mac. The only network request is the Mac app's hourly update check to GitHub. Full details are in [Privacy](docs/PRIVACY.md).
+The standard extensions work offline, with no account, server or analytics. Settings and usage stay in each browser. The Mac app checks GitHub for updates.
+
+**Private pilot for developers.** A [separate build](docs/MCP.md) can link an assistant to Chrome or Safari. Connecting it sends the sites and restrictions you request through a dedicated service. Your usage, browsing history and settings password stay on the device. See [Privacy](docs/PRIVACY.md) for retention and disconnection. The pilot is disabled in ordinary builds and is unavailable in the current store releases.
 
 ## Limitations
 
@@ -140,7 +142,7 @@ Yes. Each website can have a daily limit, and when it's used up the website show
 Yes, with no trial, ads, account or paid version, and it's [open source](LICENSE) (GPLv3). It works in Safari and Chrome, on Macs with Apple silicon and Intel running macOS 13 Ventura or later. Chrome can also get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/screenfry/epoooaclakcopjgkplhmbffbgcjhmdfe).
 
 **Does it work offline, and is my data private?**
-Yes to both. Everything runs on your Mac, with no account, server or analytics; it only needs the internet to download ScreenFry and its updates. Time is only measured on websites you've set a rule for, and it stays in your browser.
+Yes to both. Standard builds only need the internet to download ScreenFry and its updates. Time is only measured on websites you've set a rule for, and it stays in your browser.
 
 **How is it different from Freedom, Cold Turkey, Unhook or News Feed Eradicator?**
 Website blockers like Freedom, Cold Turkey and SelfControl block whole websites; feed hiders like Unhook and News Feed Eradicator hide feeds. ScreenFry does both, website by website, in Safari and Chrome, and adds daily limits, schedules (windows) and time you earn on a website that's good for you.

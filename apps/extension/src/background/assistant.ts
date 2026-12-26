@@ -89,15 +89,25 @@ async function post(action: Endpoint, token: string, body: object = {}) {
 }
 function validGrant(value: unknown): value is Grant {
   const g = value as Grant;
-  return Boolean(g && typeof g.id === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(g.id)
-    && typeof g.assistant === "string" && g.assistant.length <= 120);
+  return Boolean(
+    g &&
+    typeof g.id === "string" &&
+    /^[a-zA-Z0-9_-]{1,128}$/.test(g.id) &&
+    typeof g.assistant === "string" &&
+    g.assistant.length <= 120,
+  );
 }
 function parsePull(data: Record<string, unknown>, now: number) {
   const { grants, changes, pairingExpiresAt } = data;
-  if (!Array.isArray(grants) || !grants.every(validGrant) ||
-      !Array.isArray(changes) || !changes.every(isDelivery) ||
-      changes.length > 2 * siteDefinitions.length || (!grants.length && changes.length) ||
-      !(pairingExpiresAt === null || Number.isSafeInteger(pairingExpiresAt)))
+  if (
+    !Array.isArray(grants) ||
+    !grants.every(validGrant) ||
+    !Array.isArray(changes) ||
+    !changes.every(isDelivery) ||
+    changes.length > 2 * siteDefinitions.length ||
+    (!grants.length && changes.length) ||
+    !(pairingExpiresAt === null || Number.isSafeInteger(pairingExpiresAt))
+  )
     throw new Error(unavailable);
   // One pending change per restriction. Never replay a stale revision, even if a
   // future endpoint accidentally includes two revisions in its response.
@@ -109,16 +119,18 @@ function parsePull(data: Record<string, unknown>, now: number) {
   return {
     grants: grants.map(({ id, assistant }) => ({ id, assistant })),
     deliveries: [...latest.values()],
-    expiresAt: typeof pairingExpiresAt === "number" && pairingExpiresAt > now
-      ? pairingExpiresAt : undefined,
+    expiresAt:
+      typeof pairingExpiresAt === "number" && pairingExpiresAt > now ? pairingExpiresAt : undefined,
   };
 }
 async function hasAccess(site: FeedSite) {
   const domains = siteDefinitions.find((s) => s.site === site)!.domains;
   try {
-    return await withTimeout(chrome.permissions.contains({
-      origins: domains.map((d) => `https://*.${d}/*`),
-    }));
+    return await withTimeout(
+      chrome.permissions.contains({
+        origins: domains.map((d) => `https://*.${d}/*`),
+      }),
+    );
   } catch {
     return false;
   }
@@ -173,11 +185,16 @@ export class AssistantClient {
         case "status":
           return { ok: true, data: view(await this.storage.read()) };
         case "pair": {
-          const link = await this.storage.read() ?? { token: newToken(), grants: [] };
+          const link = (await this.storage.read()) ?? { token: newToken(), grants: [] };
           const { code, expiresAt } = await post("pair", link.token, { browser: detectBrowser() });
-          if (typeof code !== "string" || !/^[A-Z0-9]{4}(-[A-Z0-9]{4}){2}$/.test(code) ||
-              typeof expiresAt !== "number" || !Number.isSafeInteger(expiresAt) ||
-              expiresAt <= this.ctx.now()) throw new Error(unavailable);
+          if (
+            typeof code !== "string" ||
+            !/^[A-Z0-9]{4}(-[A-Z0-9]{4}){2}$/.test(code) ||
+            typeof expiresAt !== "number" ||
+            !Number.isSafeInteger(expiresAt) ||
+            expiresAt <= this.ctx.now()
+          )
+            throw new Error(unavailable);
           const paired = { ...link, expiresAt, retryAt: undefined, failures: undefined };
           await this.storage.write(paired);
           return { ok: true, data: { ...view(paired), code } };
@@ -249,8 +266,7 @@ export class AssistantClient {
       let conflict = false;
       const access = await Promise.all(deliveries.map((item) => hasAccess(item.change.site)));
       for (const [index, item] of deliveries.entries()) {
-        const status = access[index]
-          ? await applyDelivery(context, item) : "permission";
+        const status = access[index] ? await applyDelivery(context, item) : "permission";
         if (status === "applied") applied.push(item.change.site);
         if (status === "permission") next.permission = true;
         if (status === "password") next.password = true;
@@ -260,9 +276,11 @@ export class AssistantClient {
       if (applied.length) this.changed(applied);
       await this.storage.write(next);
       link = next;
-      await Promise.all(receipts.map(async (receipt) => {
-        if ((await post("ack", next.token, receipt)).ok !== true) throw new Error(unavailable);
-      }));
+      await Promise.all(
+        receipts.map(async (receipt) => {
+          if ((await post("ack", next.token, receipt)).ok !== true) throw new Error(unavailable);
+        }),
+      );
       return { ...view(next), conflict, applied: applied.length };
     } catch (error) {
       if (error instanceof Unlinked || (!link.grants.length && (link.expiresAt ?? 0) <= now)) {

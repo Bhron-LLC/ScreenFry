@@ -18,16 +18,26 @@ export interface Env {
   GOOGLE_CONNECTED_APPS?: string;
 }
 export function first<T>(env: Env, sql: string, ...args: Bind[]) {
-  return env.DB.prepare(sql).bind(...args).first<T>();
+  return env.DB.prepare(sql)
+    .bind(...args)
+    .first<T>();
 }
 export async function rows<T>(env: Env, sql: string, ...args: Bind[]) {
-  return (await env.DB.prepare(sql).bind(...args).all<T>()).results;
+  return (
+    await env.DB.prepare(sql)
+      .bind(...args)
+      .all<T>()
+  ).results;
 }
 export async function run(env: Env, sql: string, ...args: Bind[]) {
-  return (await env.DB.prepare(sql).bind(...args).run()).meta.changes;
+  return (
+    await env.DB.prepare(sql)
+      .bind(...args)
+      .run()
+  ).meta.changes;
 }
 function hex(bytes: Uint8Array) {
-  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 export function random() {
   return hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -43,7 +53,12 @@ export function json(data: unknown, status = 200, headers: Record<string, string
 export async function rateLimit(request: Request, env: Env, bucket: string, max: number) {
   const minute = Math.floor(Date.now() / 60_000);
   const key = await hash(JSON.stringify([minute, bucket, request.headers.get("cf-connecting-ip")]));
-  return !!await first(env, `INSERT INTO attempts(id,minute,count) VALUES (?,?,1)
+  return !!(await first(
+    env,
+    `INSERT INTO attempts(id,minute,count) VALUES (?,?,1)
     ON CONFLICT(id) DO UPDATE SET count=count+1 WHERE count < ? RETURNING count`,
-    key, minute, max);
+    key,
+    minute,
+    max,
+  ));
 }

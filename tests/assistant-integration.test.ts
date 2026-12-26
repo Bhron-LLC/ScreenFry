@@ -40,21 +40,29 @@ async function connect(twoBrowsers = true) {
 
   async function install(browser: BrowserKind) {
     vi.stubGlobal("chrome", {
-      runtime: { getURL: () => browser === "safari" ? "safari-web-extension://test/" : "chrome-extension://test/" },
+      runtime: {
+        getURL: () =>
+          browser === "safari" ? "safari-web-extension://test/" : "chrome-extension://test/",
+      },
       permissions: { contains: async () => true },
     });
     const ctx = { store: new MemoryStateStore(createDefaultState(browser)), now: clock.now };
     let saved: Awaited<ReturnType<Vault["read"]>>;
     const vault: Vault = {
-      async read() { return structuredClone(saved); },
-      async write(value) { saved = structuredClone(value); },
+      async read() {
+        return structuredClone(saved);
+      },
+      async write(value) {
+        saved = structuredClone(value);
+      },
     };
     const create = () => new AssistantClient(ctx, () => {}, vault);
     let client = create();
     const result = await client.handle({ type: "ASSISTANT", action: "pair" });
     if (!result.ok || !result.data.code) throw Error("No pairing code");
     return {
-      code: result.data.code, ctx,
+      code: result.data.code,
+      ctx,
       decision: async () => evaluatePolicy(await ctx.store.get(), url, clock.now()),
       check: (password?: string) => client.handle({ type: "ASSISTANT", action: "check", password }),
       disconnect: () => client.handle({ type: "ASSISTANT", action: "disconnect" }),
@@ -66,7 +74,7 @@ async function connect(twoBrowsers = true) {
       async browse(minutes: number) {
         for (let i = 0; i < minutes; i++) {
           const start = clock.now();
-          await ctx.store.update(s => creditUsage(s, url, start, clock.advance(MIN)).state);
+          await ctx.store.update((s) => creditUsage(s, url, start, clock.advance(MIN)).state);
         }
       },
     };
@@ -80,14 +88,23 @@ async function connect(twoBrowsers = true) {
   let id = 0;
   async function call(name: string, args: object) {
     const body = { jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name, arguments: args } };
-    const response = await worker.fetch(new Request(origin + "/mcp", {
-      method: "POST", headers: {
-        "Content-Type": "application/json", "MCP-Protocol-Version": "2025-11-25",
-        Authorization: "Bearer " + session.access,
-      }, body: JSON.stringify(body),
-    }), env);
+    const response = await worker.fetch(
+      new Request(origin + "/mcp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "MCP-Protocol-Version": "2025-11-25",
+          Authorization: "Bearer " + session.access,
+        },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
     expect(response.status).toBe(200);
-    const message = await response.json() as { id: number; result: { structuredContent: RequestStatus } };
+    const message = (await response.json()) as {
+      id: number;
+      result: { structuredContent: RequestStatus };
+    };
     expect(message.id).toBe(id);
     expect(message.result.structuredContent).toBeDefined();
     return message.result.structuredContent;
@@ -97,15 +114,21 @@ async function connect(twoBrowsers = true) {
     return Object.fromEntries(results.map(({ browser, status }) => [browser, status]));
   }
   return {
-    chrome, safari, clock, call, statuses,
-    loseNextReceipt() { loseReceipt = true; },
+    chrome,
+    safari,
+    clock,
+    call,
+    statuses,
+    loseNextReceipt() {
+      loseReceipt = true;
+    },
     async restartServer() {
       // Reload the handler with the same database and refresh the expired access grant.
       vi.resetModules();
       worker = (await import("../worker/src/index")).default;
       const response = await oauth(env, origin).refresh(session.client, session.refresh);
       expect(response.status).toBe(200);
-      session.access = (await response.json() as { access_token: string }).access_token;
+      session.access = ((await response.json()) as { access_token: string }).access_token;
     },
   };
 }
@@ -127,7 +150,11 @@ describe("MCP to browser enforcement", () => {
     await chrome.browse(13);
     expect((await chrome.decision()).reasons).toEqual(["daily-limit"]);
     await call("set_block_schedule", {
-      site, days: [1], start_minute: 540, end_minute: 1020, time_zone: "America/New_York",
+      site,
+      days: [1],
+      start_minute: 540,
+      end_minute: 1020,
+      time_zone: "America/New_York",
     });
     await call("remove_daily_limit", { site });
     await chrome.check();
@@ -174,7 +201,9 @@ describe("MCP to browser enforcement", () => {
     const start = clock.now() + 60 * MIN;
     const end = start + 3 * 60 * MIN;
     const request = await call("set_block_schedule", {
-      site, start_at: new Date(start).toISOString(), end_at: new Date(end).toISOString(),
+      site,
+      start_at: new Date(start).toISOString(),
+      end_at: new Date(end).toISOString(),
     });
     clock.value = end - 60 * MIN;
     await chrome.reopen();
@@ -192,7 +221,7 @@ describe("MCP to browser enforcement", () => {
     assert.isDefined(safari);
     const request = await call("set_daily_limit", { site, minutes: 20 });
     clock.advance(MIN);
-    const local = (await safari.ctx.store.get()).rules.find(r => r.id === site)!;
+    const local = (await safari.ctx.store.get()).rules.find((r) => r.id === site)!;
     await saveRule(safari.ctx, { ...local, dailyAllowance: { defaultMinutes: 5 } });
     await chrome.check();
     await safari.check();

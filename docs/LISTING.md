@@ -71,3 +71,9 @@ No. Feeds, Shorts and recommendations go; search, direct links, profiles and mes
 - **Screenshots (16:10, 2880×1800):** Websites, Windows, Earn, Share and the "Time is up!" page, with a sample setup.
   They come from the Chrome Web Store image script (`scripts/store-images.mjs`, on the App Store
   branch until it merges) run at 1440×900 with a device scale of 2, from `npm run build`.
+
+## Draft disclosures for the assistant pilot
+
+The shipped listings above describe the standard builds. Before external testing, update the store privacy forms, privacy link and website copy together for any build that enables assistant connections. Review identifiers, user-provided settings, service functionality and retention with both stores. No advertising, cross-site tracking or sale of data.
+
+> Optional AI assistants can change your website limits and scheduled blocks. When connected, ScreenFry’s service receives your browser type, a random identifier, the websites and restrictions you request, and delivery status. Pending requests last up to 30 days. You can disconnect in Settings. Your usage, browsing history and settings password stay on your device. Local blocking works offline.

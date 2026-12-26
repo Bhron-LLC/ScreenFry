@@ -63,6 +63,18 @@ if (
 // POST to its single compile-time origin. Check chunks too, not just entry points.
 const ownManifestRead = /\bfetch\(\s*chrome\.runtime\.getURL\(\s*["'`](?:manifest|build)\.json["'`]\s*\)/g;
 const network = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/;
+// Bundling can inline a dependency into the background. Check the source owner too.
+for (const root of ["apps/extension/src", "packages"]) {
+  const dir = new URL("../" + root + "/", import.meta.url);
+  for (const file of readdirSync(dir, { recursive: true }).filter(f => /\.[cm]?[jt]sx?$/.test(f))) {
+    const path = root + "/" + file;
+    let source = readFileSync(new URL(file, dir), "utf8");
+    if (path === "apps/extension/src/background/index.ts") source = source.replace(ownManifestRead, "");
+    if (path === "apps/extension/src/background/assistant.ts")
+      source = source.replace(/fetch\(\s*__ASSISTANT_ORIGIN__\s*\+\s*"\/v1\/browser\/"\s*\+\s*action,/, "");
+    if (network.test(source)) errors.push("Unexpected network access in " + path);
+  }
+}
 let remoteCalls = 0;
 for (const file of readdirSync(new URL("assets/", dist)).filter(f => f.endsWith(".js"))) {
   const path = "assets/" + file;

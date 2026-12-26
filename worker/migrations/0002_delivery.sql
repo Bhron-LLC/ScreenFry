@@ -22,6 +22,7 @@ CREATE TABLE deliveries (
   restriction TEXT,
   payload TEXT,
   expires_at INTEGER,
+  acknowledged_at INTEGER,
   status TEXT NOT NULL DEFAULT 'pending',
   PRIMARY KEY(revision, browser)
 );
@@ -35,7 +36,9 @@ WHEN NEW.status NOT IN ('password','pending','permission') BEGIN
     WHERE revision=NEW.revision AND browser=NEW.browser;
 END;
 CREATE TRIGGER replace_older AFTER INSERT ON deliveries BEGIN
-  UPDATE deliveries SET status='superseded'
+  UPDATE deliveries SET status=CASE WHEN expires_at <=
+    (SELECT created_at FROM requests WHERE revision=NEW.revision)
+    THEN 'expired' ELSE 'superseded' END
     WHERE installation_id=NEW.installation_id AND restriction=NEW.restriction
       AND revision<NEW.revision;
 END;

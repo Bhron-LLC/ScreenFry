@@ -10,19 +10,28 @@ const code = "ABCD-1234-5678";
 const grant = { id: "grant1", assistant: "ChatGPT" };
 const other = { id: "grant2", assistant: "Gemini" };
 const limit = (revision: number, minutes: number | null) => ({
-  requestId: "request" + revision, revision, createdAt: 1000 + revision,
+  requestId: "request" + revision,
+  revision,
+  createdAt: 1000 + revision,
   change: { kind: "limit", site: "instagram", minutes },
 });
-const pull = (changes: unknown[] = [], grants = [grant]) =>
-  ({ grants, changes, pairingExpiresAt: null });
+const pull = (changes: unknown[] = [], grants = [grant]) => ({
+  grants,
+  changes,
+  pairingExpiresAt: null,
+});
 
 function fixture(browser = "chrome") {
   let now = 10000;
   type Vault = NonNullable<ConstructorParameters<typeof AssistantClient>[2]>;
   let data: Awaited<ReturnType<Vault["read"]>>;
   const vault: Vault = {
-    async read() { return structuredClone(data); },
-    async write(value) { data = structuredClone(value); },
+    async read() {
+      return structuredClone(data);
+    },
+    async write(value) {
+      data = structuredClone(value);
+    },
   };
   const ctx = { store: new MemoryStateStore(), now: () => now };
   const changed = vi.fn();
@@ -31,7 +40,10 @@ function fixture(browser = "chrome") {
   const contains = vi.fn(async () => true);
   vi.stubGlobal("__ASSISTANT_ORIGIN__", origin);
   vi.stubGlobal("chrome", {
-    runtime: { getURL: (path: string) => `${browser === "safari" ? "safari-web" : "chrome"}-extension://test/${path}` },
+    runtime: {
+      getURL: (path: string) =>
+        `${browser === "safari" ? "safari-web" : "chrome"}-extension://test/${path}`,
+    },
     permissions: { contains },
   });
   const network = vi.fn<typeof fetch>();
@@ -47,8 +59,20 @@ function fixture(browser = "chrome") {
   const minutes = async () =>
     (await ctx.store.get()).rules.find((r) => r.id === "instagram")?.dailyAllowance?.defaultMinutes;
   return {
-    vault, ctx, client, changed, create, contains, network, reply, pair, check, minutes,
-    advance: (ms = 60_000) => { now += ms; },
+    vault,
+    ctx,
+    client,
+    changed,
+    create,
+    contains,
+    network,
+    reply,
+    pair,
+    check,
+    minutes,
+    advance: (ms = 60_000) => {
+      now += ms;
+    },
     body: () => JSON.parse(String(network.mock.calls.at(-1)?.[1]?.body)),
   };
 }
@@ -77,35 +101,43 @@ describe("optional assistant delivery in the shared extension background", () =>
     expect(network).toHaveBeenCalledTimes(2);
   });
 
-  it.each(["chrome", "safari"])("sends only installation and receipt fields from %s", async (browser) => {
-    const { ctx, pair, vault, client, network, reply, check, minutes, body, changed } = fixture(browser);
-    const result = await pair();
-    const link = (await vault.read())!;
-    expect(link.token).toMatch(/^[0-9a-f]{64}$/);
-    expect(body()).toEqual({ browser });
-    expect(JSON.stringify(result)).not.toContain(link.token);
-    expect(JSON.stringify(await vault.read())).not.toContain(code);
-    const status = await client.handle({ type: "ASSISTANT", action: "status" });
-    expect(JSON.stringify(status)).not.toContain(code);
-    expect(JSON.stringify(status)).not.toContain(link.token);
-    reply(pull([limit(1, 20)]));
-    reply({ ok: true });
-    expect(await check()).toMatchObject({ ok: true, data: { applied: 1 } });
-    expect(await minutes()).toBe(20);
-    expect(changed).toHaveBeenCalledWith(["instagram"]);
-    expect(body()).toEqual({ requestId: "request1", revision: 1, status: "applied" });
-    expect(JSON.stringify(await ctx.store.get())).not.toContain(link.token);
-    expect(network.mock.calls.map(([url]) => url)).toEqual(
-      ["pair", "pull", "ack"].map((action) => origin + "/v1/browser/" + action),
-    );
-    for (const [, init] of network.mock.calls) {
-      expect(init).toMatchObject({
-        method: "POST", credentials: "omit", redirect: "error", cache: "no-store",
-        referrerPolicy: "no-referrer", headers: { Authorization: "Bearer " + link.token },
-      });
-      expect(String(init?.body)).not.toMatch(/instagram|usage|password|token|code|minutes/i);
-    }
-  });
+  it.each(["chrome", "safari"])(
+    "sends only installation and receipt fields from %s",
+    async (browser) => {
+      const { ctx, pair, vault, client, network, reply, check, minutes, body, changed } =
+        fixture(browser);
+      const result = await pair();
+      const link = (await vault.read())!;
+      expect(link.token).toMatch(/^[0-9a-f]{64}$/);
+      expect(body()).toEqual({ browser });
+      expect(JSON.stringify(result)).not.toContain(link.token);
+      expect(JSON.stringify(await vault.read())).not.toContain(code);
+      const status = await client.handle({ type: "ASSISTANT", action: "status" });
+      expect(JSON.stringify(status)).not.toContain(code);
+      expect(JSON.stringify(status)).not.toContain(link.token);
+      reply(pull([limit(1, 20)]));
+      reply({ ok: true });
+      expect(await check()).toMatchObject({ ok: true, data: { applied: 1 } });
+      expect(await minutes()).toBe(20);
+      expect(changed).toHaveBeenCalledWith(["instagram"]);
+      expect(body()).toEqual({ requestId: "request1", revision: 1, status: "applied" });
+      expect(JSON.stringify(await ctx.store.get())).not.toContain(link.token);
+      expect(network.mock.calls.map(([url]) => url)).toEqual(
+        ["pair", "pull", "ack"].map((action) => origin + "/v1/browser/" + action),
+      );
+      for (const [, init] of network.mock.calls) {
+        expect(init).toMatchObject({
+          method: "POST",
+          credentials: "omit",
+          redirect: "error",
+          cache: "no-store",
+          referrerPolicy: "no-referrer",
+          headers: { Authorization: "Bearer " + link.token },
+        });
+        expect(String(init?.body)).not.toMatch(/instagram|usage|password|token|code|minutes/i);
+      }
+    },
+  );
 
   it("acknowledges only after saving and survives a lost receipt and worker suspension", async () => {
     const { ctx, pair, reply, create, network, advance, check, minutes } = fixture();
@@ -179,8 +211,10 @@ describe("optional assistant delivery in the shared extension background", () =>
     expect(body()).toEqual({ grantId: grant.id });
     expect((await vault.read())?.grants).toEqual([other]);
     network.mockRejectedValueOnce(new Error("offline"));
-    expect(await client.handle({ type: "ASSISTANT", action: "disconnect" }))
-      .toMatchObject({ ok: true, data: { grants: [], offline: true } });
+    expect(await client.handle({ type: "ASSISTANT", action: "disconnect" })).toMatchObject({
+      ok: true,
+      data: { grants: [], offline: true },
+    });
     network.mockClear();
     await create().heartbeat();
     expect(network).not.toHaveBeenCalled();

@@ -13,20 +13,32 @@ import { Clock, MIN, at, setUsage } from "./helpers";
 const url = "https://www.instagram.com/";
 const monday = at(2026, 10, 2);
 const limit = (minutes: number | null): Change => ({ site: "instagram", kind: "limit", minutes });
-const block = (schedule: Extract<Change, { kind: "block" }>["schedule"]): Change =>
-  ({ site: "instagram", kind: "block", schedule });
+const block = (schedule: Extract<Change, { kind: "block" }>["schedule"]): Change => ({
+  site: "instagram",
+  kind: "block",
+  schedule,
+});
 const office = (startMinute = 540, endMinute = 1020, timeZone = "America/New_York") =>
   block({ days: [1, 2, 3, 4, 5], startMinute, endMinute, timeZone });
 const manual: AccessWindow = {
-  id: "manual", label: "My evening", enabled: true, domains: ["instagram.com"],
-  days: [1], startMinute: 1080, endMinute: 1140, mode: "block",
+  id: "manual",
+  label: "My evening",
+  enabled: true,
+  domains: ["instagram.com"],
+  days: [1],
+  startMinute: 1080,
+  endMinute: 1140,
+  mode: "block",
 };
 function setup() {
   const clock = new Clock(monday + 10 * 60 * MIN);
   const ctx = { store: new MemoryStateStore(), now: clock.now };
   let revision = 0;
   const queue = (change: Change): Delivery => ({
-    requestId: "request_" + ++revision, revision, createdAt: clock.now(), change,
+    requestId: "request_" + ++revision,
+    revision,
+    createdAt: clock.now(),
+    change,
   });
   const apply = (change: Change) => applyDelivery(ctx, queue(change));
   const decision = async (time = clock.now()) => evaluatePolicy(await ctx.store.get(), url, time);
@@ -39,18 +51,26 @@ describe("assistant changes in the serialized local settings store", () => {
     const { queue, clock, rule } = setup();
     const ctx = { now: clock.now, store: chromeStateStore };
     let stored = {};
-    const set = vi.fn(async (data: object) => { stored = structuredClone(data); });
+    const set = vi.fn(async (data: object) => {
+      stored = structuredClone(data);
+    });
     const get = async () => structuredClone(stored);
     vi.stubGlobal("chrome", { storage: { local: { get, set } } });
     try {
-      const first = queue(limit(10)), second = queue(limit(20));
+      const first = queue(limit(10)),
+        second = queue(limit(20));
       set.mockRejectedValueOnce(new Error("disk full"));
       await expect(applyDelivery(ctx, second)).rejects.toThrow("disk full");
-      expect(await Promise.all([applyDelivery(ctx, second), applyDelivery(ctx, first)]))
-        .toEqual(["applied", "conflict"]);
+      expect(await Promise.all([applyDelivery(ctx, second), applyDelivery(ctx, first)])).toEqual([
+        "applied",
+        "conflict",
+      ]);
       const pending = queue(limit(null));
       clock.advance(MIN);
-      const local = actions.saveRule(ctx, { ...await rule(), dailyAllowance: { defaultMinutes: 30 } });
+      const local = actions.saveRule(ctx, {
+        ...(await rule()),
+        dailyAllowance: { defaultMinutes: 30 },
+      });
       const result = await applyDelivery(ctx, pending);
       expect((await local).ok).toBe(true);
       expect(result).toBe("conflict");
@@ -67,7 +87,7 @@ describe("assistant changes in the serialized local settings store", () => {
       return setUsage(s, 7 * MIN, "instagram", clock.now());
     });
     await actions.saveWindow(ctx, manual);
-    await actions.saveRule(ctx, { ...await rule(), showTimer: true });
+    await actions.saveRule(ctx, { ...(await rule()), showTimer: true });
     const before = await ctx.store.get();
     expect(await apply(limit(20))).toBe("applied");
     expect((await decision()).remainingMilliseconds).toBe(13 * MIN);
@@ -80,7 +100,9 @@ describe("assistant changes in the serialized local settings store", () => {
     expect(after.windows).toEqual(before.windows);
     expect(after.usage).toEqual(before.usage);
     expect(after.feedSettings).toEqual(before.feedSettings);
-    expect(after.rules.filter((r) => r.id !== "instagram")).toEqual(before.rules.filter((r) => r.id !== "instagram"));
+    expect(after.rules.filter((r) => r.id !== "instagram")).toEqual(
+      before.rules.filter((r) => r.id !== "instagram"),
+    );
     expect((await rule()).showTimer).toBe(true);
     expect(actions.exportData(after)).not.toHaveProperty("restrictionEdits");
     await apply(limit(20));
@@ -90,7 +112,8 @@ describe("assistant changes in the serialized local settings store", () => {
 
   it("saves a receipt with the edit, ignores duplicates after restart and rejects older deliveries", async () => {
     const { queue, ctx, clock, rule } = setup();
-    const first = queue(limit(20)), last = queue(limit(null));
+    const first = queue(limit(20)),
+      last = queue(limit(null));
     expect(await applyDelivery(ctx, last)).toBe("applied");
     ctx.store = ctx.store.reopen();
     const saved = await ctx.store.get();
@@ -122,15 +145,17 @@ describe("assistant changes in the serialized local settings store", () => {
     const password = "test password";
     await actions.setSettingsPassword(ctx, password);
     const auth = { ...ctx, password };
-    const pending = queue(limit(20)), schedule = queue(office());
+    const pending = queue(limit(20)),
+      schedule = queue(office());
     expect(await applyDelivery(ctx, pending)).toBe("password");
     clock.advance(MIN);
     await actions.copyToLoadout(auth, 1);
-    await actions.saveRule(auth, { ...await rule(), dailyAllowance: { defaultMinutes: 15 } });
+    await actions.saveRule(auth, { ...(await rule()), dailyAllowance: { defaultMinutes: 15 } });
     expect(await applyDelivery(auth, pending)).toBe("conflict");
     expect((await rule()).dailyAllowance?.defaultMinutes).toBe(15);
     expect(await applyDelivery(auth, schedule)).toBe("applied");
-    const pending2 = queue(limit(30)), pending3 = queue(office(1, 2));
+    const pending2 = queue(limit(30)),
+      pending3 = queue(office(1, 2));
     clock.advance(MIN);
     await actions.switchLoadout(auth, 1);
     expect(await applyDelivery(auth, pending2)).toBe("conflict");
@@ -143,11 +168,12 @@ describe("assistant changes in the serialized local settings store", () => {
     const { ctx, clock, queue, rule, apply } = setup();
     const queued = queue(limit(10));
     clock.advance(MIN);
-    await actions.saveRule(ctx, { ...await rule(), blocked: true });
+    await actions.saveRule(ctx, { ...(await rule()), blocked: true });
     expect(await applyDelivery(ctx, queued)).toBe("applied");
     expect((await rule()).blocked).toBe(true);
     expect(await apply(office())).toBe("applied");
-    const edit = queue(office(120, 180)), removal = queue(limit(null));
+    const edit = queue(office(120, 180)),
+      removal = queue(limit(null));
     clock.advance(MIN);
     const incoming = actions.exportSettings(await ctx.store.get(), clock.now());
     incoming.rules.find((r) => r.id === "instagram")!.dailyAllowance = { defaultMinutes: 45 };
@@ -192,7 +218,8 @@ describe("assistant block windows", () => {
 
   it("uses exact original instants on late delivery and never repeats after a share-code round trip", async () => {
     const { ctx, clock, decision, queue } = setup();
-    const startAt = monday + 14 * 60 * MIN, endAt = monday + 17 * 60 * MIN;
+    const startAt = monday + 14 * 60 * MIN,
+      endAt = monday + 17 * 60 * MIN;
     const delivery = queue(block({ startAt, endAt }));
     clock.advance(6 * 60 * MIN);
     expect(await applyDelivery(ctx, delivery)).toBe("applied");
@@ -215,7 +242,8 @@ describe("assistant block windows", () => {
   it("splits usage exactly at sub-minute boundaries and forecasts blocks longer than a week", async () => {
     const { ctx, clock, apply, decision } = setup();
     const now = clock.now();
-    const startAt = now + 15_000, endAt = now + 45_000;
+    const startAt = now + 15_000,
+      endAt = now + 45_000;
     expect(await apply(block({ startAt, endAt }))).toBe("applied");
     const state = await ctx.store.get();
     expect(nextPolicyBoundary(state, now)).toBe(startAt);
@@ -231,7 +259,8 @@ describe("assistant block windows", () => {
     const { ctx, clock, apply, decision } = setup();
     const first = Date.parse("2026-11-01T01:30:00-04:00");
     const second = Date.parse("2026-11-01T01:30:00-05:00");
-    const startAt = second - 10 * MIN, endAt = second + 10 * MIN;
+    const startAt = second - 10 * MIN,
+      endAt = second + 10 * MIN;
     clock.value = first;
     expect(await apply(block({ startAt, endAt }))).toBe("applied");
     expect((await decision(first)).status).toBe("allowed");
@@ -242,7 +271,8 @@ describe("assistant block windows", () => {
 
   it("rejects a one-time clash, and local edits cannot keep a recurring window paused past expiry", async () => {
     const { ctx, clock, apply } = setup();
-    const startAt = clock.now(), endAt = startAt + 60 * MIN;
+    const startAt = clock.now(),
+      endAt = startAt + 60 * MIN;
     const free = { ...manual, mode: "free" as const, startMinute: 615, endMinute: 700 };
     await actions.saveWindow(ctx, free);
     expect(await apply(block({ startAt, endAt }))).toBe("conflict");
