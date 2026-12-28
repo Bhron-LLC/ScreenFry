@@ -20,6 +20,30 @@ function post(env: Env, path: string, token: string, body: unknown, headers = {}
     env,
   );
 }
+/** Freezes the Worker's two-second waits. Each step first lets it really start one, because
+ * hashing and queries take a varying number of turns and a tick before that would be lost.
+ * Returns false, without moving the clock, once the request is done. */
+function clock(t: TestContext) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const mocked = globalThis.setTimeout;
+  let waiting = 0;
+  t.mock.method(globalThis, "setTimeout", ((...args: Parameters<typeof setTimeout>) => {
+    waiting++;
+    return mocked(...args);
+  }) as typeof setTimeout);
+  return async (done: () => boolean, before?: () => Promise<unknown>) => {
+    const deadline = Date.now() + 5000;
+    while (!waiting && !done()) {
+      assert.ok(Date.now() < deadline, "the Worker neither waited nor answered");
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    if (done()) return false;
+    await before?.();
+    waiting = 0;
+    t.mock.timers.tick(2000);
+    return true;
+  };
+}
 async function client(env: Env, two = false) {
   const chrome = random(),
     safari = random();
@@ -284,20 +308,13 @@ test("a status check waits for a browser that is about to confirm", async (t) =>
   assert.deepEqual(edit.structuredContent.results, [{ browser: "chrome", status: "pending" }]);
   assert.match(edit.content[0].text, /Call get_request_status/);
 
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const step = clock(t);
   let answered = false;
   const check = call("get_request_status", { request_id: requestId }).finally(() => (answered = true));
-  const advance = async () => {
-    // Let the pending queries finish so the next timer exists before moving the clock.
-    await new Promise((resolve) => setImmediate(resolve));
-    t.mock.timers.tick(2000);
-    await new Promise((resolve) => setImmediate(resolve));
-  };
-  await advance();
-  await advance();
-  assert.equal(answered, false);
-  await ack(chrome, (await pull())[0], "applied");
-  await advance();
+  assert.ok(await step(() => answered));
+  assert.ok(await step(() => answered));
+  assert.ok(await step(() => answered, async () => ack(chrome, (await pull())[0], "applied")));
+  assert.equal(await step(() => answered), false);
   assert.deepEqual((await check).structuredContent.results, [{ browser: "chrome", status: "applied" }]);
 });
 
@@ -308,16 +325,12 @@ test("a status check stops waiting when a browser stays away or edits are paused
   const args = { request_id: requestId };
   const pending = [{ browser: "chrome", status: "pending" }];
 
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const step = clock(t);
   let answered = false;
   const check = call("get_request_status", args).finally(() => (answered = true));
   let waits = 0;
-  for (; !answered && waits < 30; waits++) {
-    await new Promise((resolve) => setImmediate(resolve));
-    t.mock.timers.tick(2000);
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-  assert.ok(waits >= 20 && waits <= 21, `stopped after ${waits} waits`);
+  while (waits < 30 && (await step(() => answered))) waits++;
+  assert.equal(waits, 20);
   const late = await check;
   assert.deepEqual(late.structuredContent.results, pending);
   assert.match(late.content[0].text, /Not confirmed yet/);
@@ -333,30 +346,24 @@ test("a status check stops waiting when a browser stays away or edits are paused
 test("a held check-in answers on a new edit, a lost grant or its time limit", async (t) => {
   const env = fixture();
   const { call, pull, ack, browser, chrome, grant } = await client(env);
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const step = clock(t);
   async function hold(during?: () => Promise<unknown>) {
     let answered = false;
     const held = browser(chrome, "wait").finally(() => (answered = true));
     let polls = 0;
-    for (; !answered && polls < 30; polls++) {
-      await settle();
-      if (polls === 2) await during?.();
-      t.mock.timers.tick(2000);
-      await settle();
-    }
+    while (polls < 30 && (await step(() => answered, polls === 2 ? during : undefined))) polls++;
     const response = await held;
     assert.equal(response.status, 200);
     return { polls, body: await response.json() };
   }
   const quiet = await hold();
   assert.deepEqual(quiet.body, { ready: false });
-  assert.ok(quiet.polls >= 12 && quiet.polls <= 13, `held for ${quiet.polls} polls`);
+  assert.equal(quiet.polls, 12);
 
   // The prompt itself carries no change. Work the user must unlock is not a new prompt.
   const edited = await hold(() => call("set_daily_limit", limit));
   assert.deepEqual(edited.body, { ready: true });
-  assert.ok(edited.polls <= 4);
+  assert.equal(edited.polls, 3);
   await ack(chrome, (await pull())[0], "password");
   assert.equal((await pull()).length, 1);
   assert.deepEqual((await hold()).body, { ready: false });
