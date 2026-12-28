@@ -86,7 +86,8 @@ const element = (
   selectors: string[],
   when?: (url: URL) => boolean,
   pauseMedia = false,
-): FeedElement => ({ label, group, selectors, when, pauseMedia });
+  marked?: string[],
+): FeedElement => ({ label, group, selectors, when, pauseMedia, marked });
 const idFrom = (pattern: RegExp) => (url: URL) => pattern.exec(url.pathname)?.[1];
 /** Research mode's switch, indented under the "block entirely" switch it loosens. */
 const researchElement = (
@@ -133,29 +134,25 @@ export const siteDefinitions: SiteDefinition[] = [
       keepScrolling: ["ytd-engagement-panel-section-list-renderer", "#comments"],
     },
     elements: {
-      home: {
-        ...element(
-          "Hide home feed",
-          "Feeds",
-          [
-            'ytd-browse[page-subtype="home"] #primary',
-            "ytm-browse ytm-rich-grid-renderer",
-          ],
-          at("/"),
-          true,
-        ),
-        marked: ['ytd-browse[page-subtype="home"] #primary'],
-      },
-      subscriptions: {
-        ...element(
-          "Hide subscriptions feed",
-          "Feeds",
-          ['ytd-browse[page-subtype="subscriptions"] #primary'],
-          at("/feed/subscriptions"),
-          true,
-        ),
-        marked: ['ytd-browse[page-subtype="subscriptions"] #primary'],
-      },
+      home: element(
+        "Hide home feed",
+        "Feeds",
+        [
+          'ytd-browse[page-subtype="home"] #primary',
+          "ytm-browse ytm-rich-grid-renderer",
+        ],
+        at("/"),
+        true,
+        ['ytd-browse[page-subtype="home"] #primary'],
+      ),
+      subscriptions: element(
+        "Hide subscriptions feed",
+        "Feeds",
+        ['ytd-browse[page-subtype="subscriptions"] #primary'],
+        at("/feed/subscriptions"),
+        true,
+        ['ytd-browse[page-subtype="subscriptions"] #primary'],
+      ),
       // While watching: the "Up next" column beside the player, which YouTube moves below
       // the video in narrow windows. Live chat and playlist panels stay visible.
       recommendations: element(
