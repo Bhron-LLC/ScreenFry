@@ -28,7 +28,7 @@ Every supported website is one entry in the site registry, `siteDefinitions` in 
    },
    ```
 
-   `element(label, group, selectors, when?, pauseMedia?, marked?)`: `group` becomes the section heading, `when` limits it to certain pages (`at("/")`), and `pauseMedia` also pauses matching players. A website can change its address before it takes the old page down, which shows the feed for a moment; if the website marks the page itself (YouTube's `page-subtype`), list those selectors in `marked` so they apply at every address.
+   `element(label, group, selectors, when?, pauseMedia?)`: `group` becomes the section heading, `when` limits it to certain pages (`at("/")`), and `pauseMedia` also pauses matching players. A website can change its address before it takes the old page down, which shows the feed for a moment; if the website marks the page itself, use that mark in the selector and add it to `marksPage` (YouTube's `page-subtype`), so the selector applies at every address.
 3. If the site has alias domains, also add them to `DOMAIN_ALIAS_GROUPS` in `packages/core/src/domains.ts`, so typed domains expand to all of them.
 4. Update the test that asserts the launch-site list (`tests/storage.test.ts`, "uses the launch sites…").
 5. Run `npm run check` and `npm run test:e2e`. `tests/site-registry.test.ts` fails if an entry is incomplete.
