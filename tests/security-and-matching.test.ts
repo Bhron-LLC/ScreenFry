@@ -118,12 +118,14 @@ describe("per-site feed and button controls", () => {
   });
   it("preserves direct posts, profiles, search and channel pages unless their own control is enabled", () => {
     const s = settings();
-    expect(
-      activeSelectors(s, "https://youtube.com/@channel/videos").join(),
-    ).not.toContain('page-subtype="home"');
-    expect(
-      activeSelectors(s, "https://youtube.com/results?search_query=x").join(),
-    ).not.toContain('page-subtype="home"');
+    // YouTube's home rule stays on everywhere, but only ever matches the page YouTube itself
+    // marks as home (see the test below); the mobile rule has no mark, so it keeps to "/".
+    for (const page of ["@channel/videos", "results?search_query=x", "watch?v=x"]) {
+      const feeds = activeSelectors(s, `https://youtube.com/${page}`).filter((selector) =>
+        /^(ytd|ytm)-(browse|search)/.test(selector),
+      );
+      expect(feeds).toEqual(['ytd-browse[page-subtype="home"] #primary']);
+    }
     expect(
       activeSelectors(s, "https://reddit.com/r/typescript").join(),
     ).not.toContain("shreddit-feed");
@@ -142,6 +144,24 @@ describe("per-site feed and button controls", () => {
     expect(activeSelectors(s, "https://substack.com/notes").join()).toContain(
       "main > div",
     );
+  });
+  it("keeps YouTube's feeds hidden after the address changes, while the old page is still up", () => {
+    const s = settings();
+    const home = 'ytd-browse[page-subtype="home"] #primary';
+    const subscriptions = 'ytd-browse[page-subtype="subscriptions"] #primary';
+    const everywhere = ["", "results?search_query=x", "feed/subscriptions", "@channel", "watch?v=x"];
+    for (const page of everywhere) {
+      const css = buildBlockingCss(s, `https://www.youtube.com/${page}`);
+      expect(css).toContain(`${home}{display:none!important}`);
+      expect(css).not.toContain(subscriptions);
+    }
+    s.sites.youtube.home = false;
+    s.sites.youtube.subscriptions = true;
+    for (const page of everywhere) {
+      const css = buildBlockingCss(s, `https://www.youtube.com/${page}`);
+      expect(css).toContain(subscriptions);
+      expect(css).not.toContain(home);
+    }
   });
   it("separates X home feeds and Instagram button hiding from playback blocking", () => {
     const s = settings();

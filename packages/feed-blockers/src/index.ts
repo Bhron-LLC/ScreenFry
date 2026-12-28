@@ -9,6 +9,13 @@ export interface FeedElement {
   group: string;
   selectors: string[];
   when?: (url: URL) => boolean;
+  /**
+   * The `selectors` that name the page through the website's own mark (YouTube's
+   * page-subtype), so they stay on at every address, whatever `when` says. The address alone
+   * isn't enough: YouTube changes it first and leaves the old page up until the next one
+   * loads, which showed the home feed for a second after every search.
+   */
+  marked?: string[];
   pauseMedia?: boolean;
   /** One line under the switch explaining what it does. */
   note?: string;
@@ -126,23 +133,29 @@ export const siteDefinitions: SiteDefinition[] = [
       keepScrolling: ["ytd-engagement-panel-section-list-renderer", "#comments"],
     },
     elements: {
-      home: element(
-        "Hide home feed",
-        "Feeds",
-        [
-          'ytd-browse[page-subtype="home"] #primary',
-          "ytm-browse ytm-rich-grid-renderer",
-        ],
-        at("/"),
-        true,
-      ),
-      subscriptions: element(
-        "Hide subscriptions feed",
-        "Feeds",
-        ['ytd-browse[page-subtype="subscriptions"] #primary'],
-        at("/feed/subscriptions"),
-        true,
-      ),
+      home: {
+        ...element(
+          "Hide home feed",
+          "Feeds",
+          [
+            'ytd-browse[page-subtype="home"] #primary',
+            "ytm-browse ytm-rich-grid-renderer",
+          ],
+          at("/"),
+          true,
+        ),
+        marked: ['ytd-browse[page-subtype="home"] #primary'],
+      },
+      subscriptions: {
+        ...element(
+          "Hide subscriptions feed",
+          "Feeds",
+          ['ytd-browse[page-subtype="subscriptions"] #primary'],
+          at("/feed/subscriptions"),
+          true,
+        ),
+        marked: ['ytd-browse[page-subtype="subscriptions"] #primary'],
+      },
       // While watching: the "Up next" column beside the player, which YouTube moves below
       // the video in narrow windows. Live chat and playlist panels stay visible.
       recommendations: element(
@@ -826,9 +839,13 @@ export function enabledElements(
         on[key] &&
         key !== lifted &&
         (!value.requires || on[value.requires]) &&
-        (!value.when || value.when(url)),
+        (!value.when || value.when(url) || value.marked),
     )
-    .map(([, value]) => value);
+    .map(([, value]) =>
+      value.marked && value.when && !value.when(url)
+        ? { ...value, selectors: value.marked }
+        : value,
+    );
 }
 /** The site's research mode, when it is switched on (and so is the block it loosens). */
 export function researchMode(
