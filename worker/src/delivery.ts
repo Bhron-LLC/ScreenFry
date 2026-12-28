@@ -1,6 +1,7 @@
 import type { BrowserKind } from "../../packages/shared-types/src/index.ts";
 import type { Change } from "../../packages/shared-types/src/assistant.ts";
 import { first, hash, json, random, rateLimit, rows, run, SIMULATED, type Env } from "./db.ts";
+import { isPushEndpoint, pushStatus, register, wake } from "./push.ts";
 
 export const retention = 30 * 86400_000;
 
@@ -49,6 +50,7 @@ export async function enqueue(
       )
     : { id };
   if (!saved) return null;
+  await wake(env, saved.id);
   const receipt = await status(env, grant, saved.id);
   return receipt && { receipt, retry: saved.id !== id };
 }
@@ -68,7 +70,7 @@ export async function status(env: Env, grant: string, id: string) {
   return results.length ? { requestId: id, results } : null;
 }
 
-/** Chrome usually confirms within seconds and other browsers check about once a minute, so
+/** Chrome usually confirms within seconds and Safari checks about every 30 seconds, so
  * a fresh request is usually confirmed while the assistant waits here. Older pending work (a closed browser) answers immediately.
  * Bounded below assistants' request timeouts and D1's queries-per-invocation limit. */
 export async function settled(env: Env, grant: string, id: string) {
@@ -87,6 +89,8 @@ export async function settled(env: Env, grant: string, id: string) {
     )
       break;
     await new Promise((resolve) => setTimeout(resolve, 2000));
+    // A wake-up can get lost. Try once more while the assistant is still waiting.
+    if (i === 5) await wake(env, id);
     receipt = await status(env, grant, id);
   }
   return receipt;
@@ -147,11 +151,13 @@ async function pull(env: Env, id: string) {
   return json({
     grants,
     pairingExpiresAt: pairing?.until ?? null,
+    ...(await pushStatus(env, id)),
     changes: pending.map(({ payload, ...rest }) => ({ ...rest, change: JSON.parse(payload) })),
   });
 }
 
-/** Hold a browser's request open until it has something to pull. This says only that there
+/** The fallback for a Chrome that push has not reached yet.
+ * Hold a browser's request open until it has something to pull. This says only that there
  * is news: pull stays the one place that hands out changes. Under Chrome's 30-second limit
  * for a background fetch, and one small read per poll. */
 async function wait(env: Env, id: string) {
@@ -217,6 +223,10 @@ export async function browser(request: Request, env: Env, action: string) {
     return json({ error: "unauthorized" }, 401);
   if (action === "pull" && !keys) return pull(env, id);
   if (action === "wait" && !keys) return wait(env, id);
+  if (action === "push" && keys === 1 && isPushEndpoint(args.endpoint)) {
+    if (!(await rateLimit(request, env, "push", 60))) return json({ error: "slow_down" }, 429);
+    return json({ ok: true, sent: await register(env, id, args.endpoint) });
+  }
   if (action === "revoke" && keys === 1 && typeof args.grantId === "string") {
     await run(env, "DELETE FROM grant_links WHERE installation_id=? AND grant_id=?", id, args.grantId);
     return json({ ok: true });

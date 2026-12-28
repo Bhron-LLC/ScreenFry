@@ -9,6 +9,15 @@ const origin = live
   ? "https://screenfry-mcp.bhron.org"
   : "https://screenfry-mcp.test.workers.dev";
 if (process.env.SCREENFRY_MCP_ORIGIN !== origin) throw Error("Unexpected build origin");
+// Real pushes through Google are opt-in (SCREENFRY_TEST_PUSH=1). Otherwise the in-memory
+// Worker finds every push address dead, so Chrome must keep holding a request open.
+const realPush = process.env.SCREENFRY_TEST_PUSH === "1";
+const { fetch: realFetch } = globalThis;
+if (!live && !realPush)
+  globalThis.fetch = (input, init) =>
+    String(input).startsWith("https://fcm.googleapis.com/")
+      ? Promise.resolve(new Response(null, { status: 410 }))
+      : realFetch(input, init);
 
 export function assistantChecks({ session, cdp, evaluate, check, waitFor, open, urlOf }) {
   const env = fixture();
@@ -154,6 +163,29 @@ export function assistantChecks({ session, cdp, evaluate, check, waitFor, open, 
       "Chrome picks up a change by itself within 20 seconds",
       (await limit()) === 15 && Date.now() - held < 20_000,
     );
+    if (realPush) {
+      const confirmed = `new Promise((resolve) => {
+        const open = indexedDB.open("screenfry-assistants", 1);
+        open.onsuccess = () => {
+          const all = open.result.transaction("installation").objectStore("installation").getAll();
+          open.result.close();
+          all.onsuccess = () => resolve(all.result.some((link) => link.push === true));
+        };
+      })`;
+      const deadline = Date.now() + 200_000;
+      while (!(await evaluate(dashboard, confirmed)) && Date.now() < deadline)
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      check("a real push through Google reaches Chrome", await evaluate(dashboard, confirmed));
+      // The last held request ends within 24 seconds. After that Chrome goes quiet.
+      await new Promise((resolve) => setTimeout(resolve, 26_000));
+      const before = requests;
+      await new Promise((resolve) => setTimeout(resolve, 30_000));
+      check("Chrome stops asking once push works", requests === before);
+      const pushed = Date.now();
+      await edit(25, false);
+      console.log(`Applied by push and confirmed in ${Date.now() - pushed} ms with ${requests - before} requests`);
+      check("a pushed change applies by itself", (await limit()) === 25);
+    }
     await edit(null);
     const policy = await send({ type: "GET_POLICY", url: "https://instagram.com/direct" });
     check(

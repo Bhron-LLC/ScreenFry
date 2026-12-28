@@ -35,7 +35,11 @@ function fixture(browser = "chrome") {
   };
   const ctx = { store: new MemoryStateStore(), now: () => now };
   const changed = vi.fn();
-  const create = () => new AssistantClient(ctx, changed, vault);
+  const push = {
+    subscribe: vi.fn(async (): Promise<string | undefined> => "https://fcm.googleapis.com/fcm/send/a"),
+    unsubscribe: vi.fn(async () => true),
+  };
+  const create = () => new AssistantClient(ctx, changed, vault, push);
   const client = create();
   const contains = vi.fn(async () => true);
   const queryState = vi.fn(async () => "active");
@@ -65,6 +69,7 @@ function fixture(browser = "chrome") {
     ctx,
     client,
     changed,
+    push,
     create,
     contains,
     queryState,
@@ -298,7 +303,123 @@ describe("optional assistant delivery in the shared extension background", () =>
     expect(await vault.read()).toBeUndefined();
   });
 
-  it("leaves Safari on the once-a-minute check", async () => {
+  const pushKey = "B".repeat(87);
+  const paths = (network: ReturnType<typeof fixture>["network"]) =>
+    network.mock.calls.map(([url]) => String(url).split("/").at(-1));
+
+  it("keeps holding requests until a push has arrived, then checks only every few minutes", async () => {
+    const { client, create, vault, push, pair, check, reply, network, minutes, advance } = fixture();
+    await pair();
+    reply({ ...pull(), push: false, pushKey });
+    await check();
+    network.mockClear();
+    // Signing up is slow, so changes keep arriving through the held request meanwhile.
+    network.mockImplementation(async (url) =>
+      Response.json(String(url).endsWith("/push") ? { ok: true, sent: false } : { ready: false }),
+    );
+    await client.listen();
+    await vi.waitFor(() => expect(paths(network).sort()).toEqual(["push", "wait"]));
+    expect(push.subscribe).toHaveBeenLastCalledWith(pushKey, false);
+    expect((await vault.read())?.push).toBeFalsy();
+    // Google can refuse a new address at first. A long hold must not put off the next try.
+    network.mockClear();
+    let holds = 0;
+    network.mockImplementation(async (url) => {
+      if (String(url).endsWith("/push")) return Response.json({ ok: true, sent: false });
+      if (holds++) return Response.json({ ready: false });
+      advance(24_000);
+      return Response.json({ ready: false });
+    });
+    await client.listen();
+    await vi.waitFor(() => expect(paths(network).sort()).toEqual(["push", "wait", "wait"]));
+    expect(push.subscribe).toHaveBeenLastCalledWith(pushKey, false);
+    // Not again until it is due, then with the same address until the fourth try.
+    await client.listen();
+    expect(push.subscribe).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < 2; i++) {
+      advance(10 * 60_000);
+      await client.listen();
+      await vi.waitFor(() => expect(push.subscribe).toHaveBeenCalledTimes(i + 3));
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    expect(push.subscribe).toHaveBeenLastCalledWith(pushKey, true);
+
+    network.mockReset();
+    reply({ ...pull([limit(1, 20)]), push: true, pushKey });
+    reply({ ok: true });
+    await client.pushed();
+    expect(await minutes()).toBe(20);
+    network.mockClear();
+    const reopened = create();
+    for (let i = 0; i < 4; i++) {
+      advance();
+      await reopened.heartbeat();
+      await reopened.listen();
+    }
+    expect(network).not.toHaveBeenCalled();
+    advance();
+    reply({ ...pull(), push: true, pushKey });
+    await reopened.heartbeat();
+    expect(paths(network)).toEqual(["pull"]);
+    // Opening Chrome again checks at once.
+    reply({ ...pull(), push: true, pushKey });
+    await reopened.startup();
+    expect(paths(network)).toEqual(["pull", "pull"]);
+  });
+
+  it("goes back to holding requests and signs up again when the server loses the push address", async () => {
+    const { client, vault, push, pair, check, reply, network } = fixture();
+    await pair();
+    reply({ ...pull(), push: true, pushKey });
+    await client.pushed();
+    expect((await vault.read())?.push).toBe(true);
+    reply({ ...pull(), push: false, pushKey });
+    await check();
+    network.mockClear();
+    network.mockImplementation(async (url) =>
+      Response.json(String(url).endsWith("/push") ? { ok: true, sent: true } : { ready: false }),
+    );
+    await client.listen();
+    await vi.waitFor(() => expect(paths(network).sort()).toEqual(["push", "wait"]));
+    expect(push.unsubscribe).not.toHaveBeenCalled();
+    await client.handle({ type: "ASSISTANT", action: "disconnect" });
+    expect(push.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("still delivers when Chrome refuses push, and ignores a push while unlinked", async () => {
+    const { client, push, pair, check, reply, network, minutes } = fixture();
+    await client.pushed();
+    expect(network).not.toHaveBeenCalled();
+    push.subscribe.mockRejectedValue(new Error("permission denied"));
+    await pair();
+    reply({ ...pull(), push: false, pushKey });
+    await check();
+    reply({ ready: true });
+    reply(pull([limit(1, 20)]));
+    reply({ ok: true });
+    reply({ ready: false });
+    await client.listen();
+    expect(await minutes()).toBe(20);
+  });
+
+  it("lets Safari check every 30 seconds", async () => {
+    const { client, pair, check, reply, network, advance } = fixture("safari");
+    expect(await client.connected()).toBe(false);
+    await pair();
+    expect(await client.connected()).toBe(true);
+    reply(pull());
+    await check();
+    network.mockClear();
+    advance(10_000);
+    await client.heartbeat();
+    expect(network).not.toHaveBeenCalled();
+    advance(20_000);
+    reply(pull());
+    await client.heartbeat();
+    expect(network).toHaveBeenCalledTimes(1);
+  });
+
+  it("never holds a request open in Safari", async () => {
     const { client, pair, check, reply, network } = fixture("safari");
     await pair();
     reply(pull());

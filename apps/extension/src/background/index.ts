@@ -55,6 +55,7 @@ const ctx: actions.ActionContext = {
 };
 const HEARTBEAT = "heartbeat",
   BOUNDARY = "policy-boundary",
+  ASSISTANTS = "assistants",
   SESSION_KEY = "trackingSessionsV3",
   MEDIA_KEY = "playingMediaV3";
 const extensionOrigin = chrome.runtime.getURL("");
@@ -513,6 +514,22 @@ async function ensureAlarms() {
   if (!(await chrome.alarms.get(HEARTBEAT)))
     await chrome.alarms.create(HEARTBEAT, { periodInMinutes: 1 });
 }
+/** Safari has no push, so while an assistant is connected it checks every 30 seconds, the
+ * shortest alarm it allows. Everyone else keeps the once-a-minute heartbeat alone. */
+async function syncAssistantAlarm() {
+  if (browser !== "safari") return;
+  const [connected, alarm] = await Promise.all([
+    assistants.connected(),
+    chrome.alarms.get(ASSISTANTS),
+  ]);
+  if (connected && !alarm) await chrome.alarms.create(ASSISTANTS, { periodInMinutes: 0.5 });
+  if (!connected && alarm) await chrome.alarms.clear(ASSISTANTS);
+}
+async function checkAssistants() {
+  await assistants.heartbeat();
+  void assistants.listen();
+  await syncAssistantAlarm();
+}
 /** A player detected in the page (not by URL) counts only when that site's own setting is on. */
 function shortFormLabelAllowed(
   state: AppState,
@@ -545,6 +562,7 @@ async function handle(
       return assistants.handle(request).then((result) => {
         // Start right after pairing rather than at the next heartbeat.
         if (request.action === "wait" || request.action === "check") void assistants.listen();
+        if (request.action !== "status") void syncAssistantAlarm();
         return result;
       });
     case "GET_STATE":
@@ -823,12 +841,17 @@ if (hasIdleApi()) {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === HEARTBEAT || alarm.name === BOUNDARY)
     void reevaluate(true);
+  if (alarm.name === HEARTBEAT || alarm.name === ASSISTANTS) void checkAssistants();
   if (alarm.name === HEARTBEAT) {
-    void assistants.heartbeat().then(() => assistants.listen());
     void reloadIfUpdatedOnDisk();
     void syncWithApp();
   }
 });
+// Chrome wakes ScreenFry for an empty push from its server (see assistant.ts).
+if (browser === "chrome")
+  self.addEventListener("push", (event) => {
+    (event as Event & { waitUntil(work: Promise<unknown>): void }).waitUntil(assistants.pushed());
+  });
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   await ensureAlarms();
   // Chrome can report reloading ScreenFry (to finish an update) as an install, so only
@@ -839,6 +862,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   await reevaluate();
 });
 chrome.runtime.onStartup.addListener(() => {
+  void assistants.startup();
   void ensureAlarms()
     .then(refreshProtection)
     .then(() => reevaluate(true));
@@ -1088,7 +1112,7 @@ async function openSafariSettings(): Promise<actions.ActionResult<null>> {
   }
 }
 async function start() {
-  void assistants.heartbeat().then(() => assistants.listen());
+  void checkAssistants();
   try {
     media =
       ((await sessionArea()?.get(MEDIA_KEY))?.[MEDIA_KEY] as

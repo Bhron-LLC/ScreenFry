@@ -339,3 +339,9 @@ For a post-deploy check, explicitly opt in to the live Worker using the command 
 ```sh
 SCREENFRY_TEST_LIVE=1 SCREENFRY_MCP_ORIGIN=https://screenfry-mcp.bhron.org npm run test:e2e
 ```
+
+Push is faked in the normal run. To send real pushes through Google to a throwaway Chrome (about two minutes, needs the internet):
+
+```sh
+SCREENFRY_TEST_PUSH=1 SCREENFRY_MCP_ORIGIN=https://screenfry-mcp.test.workers.dev npm run test:e2e
+```

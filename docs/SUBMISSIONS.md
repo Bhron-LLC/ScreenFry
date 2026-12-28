@@ -7,7 +7,7 @@ Requirements checked against OpenAI's and Google's docs on December 26, 2026. Ch
 1. The server is live at `https://screenfry-mcp.bhron.org` ([deploy](MCP.md#deploy)). Both companies verify this address.
 2. The [privacy, terms and support pages](website/README.md) are live.
 3. ScreenFry with **Settings → AI assistants** is released for Chrome and Safari. Users can't connect without it.
-4. The Cloudflare account is on the Workers Paid plan ([why](MCP.md#capacity)).
+4. Cloudflare usage leaves room for new users, or the account is on the Workers Paid plan ([capacity](MCP.md#capacity)).
 5. The review code is set (below) and the demo video is recorded.
 
 ## Reviewer access

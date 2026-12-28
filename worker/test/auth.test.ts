@@ -11,7 +11,7 @@ const claude = "https://claude.ai/api/mcp/auth_callback";
 const local = "http://127.0.0.1:8222/callback";
 async function devices() {
   const env = fixture();
-  await run(env, "INSERT INTO installations VALUES('c','chrome'),('s','safari'),('other','chrome')");
+  await run(env, "INSERT INTO installations(id,browser) VALUES('c','chrome'),('s','safari'),('other','chrome')");
   return env;
 }
 

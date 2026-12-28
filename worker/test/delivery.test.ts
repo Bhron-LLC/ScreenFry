@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import worker from "../src/index.ts";
 import { first, random, run, type Env } from "../src/db.ts";
 import { retention } from "../src/delivery.ts";
@@ -132,6 +132,95 @@ test("the ScreenFry icon reaches clients when they connect and matches the exten
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), packaged(128));
   }
   assert.doesNotMatch(await (await rpc("tools/list")).text(), /base64/);
+});
+
+/** Stands in for Google's push service and records what it is sent. */
+function pushService(t: TestContext, status = 201) {
+  const sent: { url: string; init: RequestInit }[] = [];
+  const service = { sent, status };
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    sent.push({ url, init });
+    return new Response(null, { status: service.status });
+  });
+  return service;
+}
+const endpoint = "https://fcm.googleapis.com/fcm/send/abc-123:XYZ_9";
+
+test("a change wakes a signed-up Chrome with an empty, correctly signed push", async (t) => {
+  const env = fixture();
+  const { chrome, safari, call, browser } = await client(env, true);
+  const ask = async (token: string, action: string, args?: object) =>
+    (await (await browser(token, action, args)).json()) as Record<string, unknown>;
+  const service = pushService(t);
+  const before = await ask(chrome, "pull");
+  assert.equal(before.push, false);
+  assert.equal((await ask(safari, "pull")).pushKey, undefined);
+  assert.deepEqual(await ask(chrome, "push", { endpoint }), { ok: true, sent: true });
+  assert.equal((await ask(chrome, "pull")).push, true);
+
+  await call("set_daily_limit", { site: "reddit", minutes: 10 });
+  assert.equal(service.sent.length, 2);
+  const { url, init } = service.sent[1];
+  assert.equal(url, endpoint);
+  assert.equal(init.body, undefined);
+  const headers = init.headers as Record<string, string>;
+  const [, jwt, key] = /^vapid t=(.+), k=(.+)$/.exec(headers.Authorization)!;
+  assert.equal(key, before.pushKey);
+  const [head, claims, signature] = jwt.split(".");
+  const publicKey = await crypto.subtle.importKey(
+    "raw",
+    Buffer.from(key, "base64url"),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["verify"],
+  );
+  assert.ok(
+    await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      publicKey,
+      Buffer.from(signature, "base64url"),
+      Buffer.from(head + "." + claims),
+    ),
+  );
+  assert.equal(JSON.parse(Buffer.from(claims, "base64url").toString()).aud, "https://fcm.googleapis.com");
+  // Safari alone has nothing to wake.
+  await call("set_daily_limit", { site: "reddit", minutes: 5, browser: "safari" });
+  assert.equal(service.sent.length, 2);
+});
+
+test("a dead push address is dropped, and a push outage never fails the change", async (t) => {
+  const env = fixture();
+  const { chrome, call, browser } = await client(env);
+  const ask = async (token: string, action: string, args?: object) =>
+    (await (await browser(token, action, args)).json()) as Record<string, unknown>;
+  const service = pushService(t, 503);
+  assert.deepEqual(await ask(chrome, "push", { endpoint }), { ok: true, sent: false });
+  assert.equal((await ask(chrome, "pull")).push, true);
+  service.status = 410;
+  await call("set_daily_limit", { site: "reddit", minutes: 10 });
+  const after = await ask(chrome, "pull");
+  assert.equal(after.push, false);
+  assert.equal((after.changes as unknown[]).length, 1);
+});
+
+test("only Chrome's push service is accepted as an address", async (t) => {
+  const { chrome, browser } = await client(fixture());
+  const service = pushService(t);
+  for (const bad of [
+    "http://fcm.googleapis.com/fcm/send/a",
+    "https://fcm.googleapis.com.evil.test/fcm/send/a",
+    "https://user@fcm.googleapis.com/fcm/send/a",
+    "https://fcm.googleapis.com:8443/fcm/send/a",
+    "https://fcm.googleapis.com/v1/projects/a",
+    "https://fcm.googleapis.com/fcm/send/a?x=1",
+    "https://fcm.googleapis.com/fcm/send/" + "a".repeat(1100),
+    "https://127.0.0.1/fcm/send/a",
+    7,
+  ])
+    assert.deepEqual(await (await browser(chrome, "push", { endpoint: bad })).json(), {
+      error: "invalid_request",
+    });
+  assert.equal(service.sent.length, 0);
 });
 
 test("missing targets and ambiguous or malformed changes never edit a different browser", async () => {

@@ -18,6 +18,17 @@ interface Installation {
   nextCheck?: number;
   password?: boolean;
   permission?: boolean;
+  /** The server's public key for push. Only Chrome gets one. */
+  pushKey?: string;
+  /** A push has arrived, so ScreenFry can rely on being woken. */
+  push?: boolean;
+  pushTries?: number;
+  pushRetryAt?: number;
+}
+/** Chrome's push service. It hands out the address the server uses to wake this browser. */
+interface Push {
+  subscribe(key: string, renew: boolean): Promise<string | undefined>;
+  unsubscribe(): Promise<unknown>;
 }
 interface Vault {
   read(): Promise<Installation | undefined>;
@@ -61,13 +72,31 @@ const vault: Vault = {
     else await eraseAssistantStorage();
   },
 };
+const pushManager = () =>
+  (globalThis as unknown as { registration?: ServiceWorkerRegistration }).registration?.pushManager;
+const chromePush: Push = {
+  async subscribe(key, renew) {
+    const manager = pushManager();
+    if (!manager) return;
+    const current = await manager.getSubscription();
+    const saved = current?.options.applicationServerKey;
+    const same =
+      saved && btoa(String.fromCharCode(...new Uint8Array(saved))).replace(/=+$/, "") ===
+        key.replaceAll("-", "+").replaceAll("_", "/");
+    if (current && same && !renew) return current.endpoint;
+    await current?.unsubscribe();
+    // Silent, from Chrome 121. Earlier versions refuse and keep holding a request open.
+    return (await manager.subscribe({ userVisibleOnly: false, applicationServerKey: key })).endpoint;
+  },
+  unsubscribe: async () => (await pushManager()?.getSubscription())?.unsubscribe(),
+};
 function newToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
     n.toString(16).padStart(2, "0"),
   ).join("");
 }
 
-type Endpoint = "pair" | "pull" | "wait" | "ack" | "disconnect" | "revoke";
+type Endpoint = "pair" | "pull" | "wait" | "push" | "ack" | "disconnect" | "revoke";
 const unavailable = "Can’t reach ScreenFry’s connection service. Your local controls still work.";
 class Unlinked extends Error {}
 async function post(action: Endpoint, token: string, body: object = {}, timeout = 6000) {
@@ -98,7 +127,7 @@ function validGrant(value: unknown): value is Grant {
   );
 }
 function parsePull(data: Record<string, unknown>, now: number) {
-  const { grants, changes, pairingExpiresAt } = data;
+  const { grants, changes, pairingExpiresAt, push, pushKey } = data;
   if (
     !Array.isArray(grants) ||
     !grants.every(validGrant) ||
@@ -119,6 +148,9 @@ function parsePull(data: Record<string, unknown>, now: number) {
   return {
     grants: grants.map(({ id, assistant }) => ({ id, assistant })),
     deliveries: [...latest.values()],
+    push: push === true,
+    pushKey:
+      typeof pushKey === "string" && /^[\w-]{80,100}$/.test(pushKey) ? pushKey : undefined,
     expiresAt:
       typeof pairingExpiresAt === "number" && pairingExpiresAt > now ? pairingExpiresAt : undefined,
   };
@@ -160,10 +192,12 @@ function view(link?: Installation): AssistantStatus {
 export class AssistantClient {
   private tail: Promise<unknown> = Promise.resolve();
   private listening = false;
+  private subscribing = false;
   constructor(
     private ctx: ActionContext,
     private changed: (sites: FeedSite[]) => void,
     private storage: Vault = vault,
+    private push: Push = chromePush,
   ) {}
 
   private serialize<T>(work: () => Promise<T>): Promise<T> {
@@ -176,7 +210,53 @@ export class AssistantClient {
     return this.serialize(() => this.refresh("automatic")).catch(() => undefined);
   }
 
-  /** Chrome keeps one request open so a change arrives in seconds. It stays outside the
+  /** Pick up what changed while the browser was closed, whenever the last check was. */
+  startup() {
+    return this.serialize(() => this.refresh("prompted")).catch(() => undefined);
+  }
+
+  async connected() {
+    const link = await this.storage.read().catch(() => undefined);
+    return Boolean(link?.grants.length || link?.expiresAt);
+  }
+
+  /** The server woke Chrome because there is something to pick up, or to try push out. */
+  pushed() {
+    return this.serialize(async () => {
+      const link = await this.storage.read();
+      if (!link) return;
+      await this.storage.write({ ...link, push: true, pushTries: undefined, pushRetryAt: undefined });
+      await this.refresh("prompted");
+    }).catch(() => undefined);
+  }
+
+  /** Signing up can take many seconds, so it also stays outside the queue. Google may refuse
+   * a new address for a moment, so keep it for a few tries before asking for another one. */
+  private async enablePush() {
+    if (this.subscribing) return;
+    this.subscribing = true;
+    try {
+      const attempt = await this.serialize(async () => {
+        const link = await this.storage.read();
+        const now = this.ctx.now();
+        if (!link?.grants.length || !link.pushKey || link.push || (link.pushRetryAt ?? 0) > now)
+          return;
+        const pushTries = (link.pushTries ?? 0) + 1;
+        const pushRetryAt = now + Math.min(3600, 30 * 2 ** (pushTries - 1)) * 1000 - 10_000;
+        await this.storage.write({ ...link, pushTries, pushRetryAt });
+        return { key: link.pushKey, token: link.token, renew: pushTries % 4 === 0 };
+      });
+      if (!attempt) return;
+      const endpoint = await this.push.subscribe(attempt.key, attempt.renew);
+      if (endpoint) await post("push", attempt.token, { endpoint });
+    } catch {
+      /* The held request and the regular checks still deliver changes. */
+    } finally {
+      this.subscribing = false;
+    }
+  }
+
+  /** Until push is known to work, Chrome keeps one request open so a change arrives in seconds. It stays outside the
    * queue, so it never delays the settings page, and only prompts an ordinary check. Any
    * failure, including a server without this endpoint, leaves the once-a-minute check. */
   async listen() {
@@ -186,7 +266,10 @@ export class AssistantClient {
       // Never spin if a change somehow stays pending. The next heartbeat starts over.
       for (let prompts = 0; prompts < 3; ) {
         const link = await this.storage.read();
-        if (!link?.grants.length || (link.retryAt ?? 0) > this.ctx.now() || !(await awake())) return;
+        if (!link?.grants.length || link.push || (link.retryAt ?? 0) > this.ctx.now()) return;
+        if (!(await awake())) return;
+        // Requests are held back to back, so this is also where a refused sign-up retries.
+        void this.enablePush();
         const started = this.ctx.now();
         const { ready } = await post("wait", link.token, {}, 28_000);
         if (ready === true) {
@@ -252,7 +335,7 @@ export class AssistantClient {
           if (reply.ok !== true) throw new Error(unavailable);
           link.grants = link.grants.filter((g) => g.id !== request.grantId);
           if (!link.grants.length && !link.expiresAt) {
-            await this.storage.write();
+            await this.forget();
             return { ok: true, data: view() };
           }
           await this.storage.write(link);
@@ -265,10 +348,16 @@ export class AssistantClient {
     }).catch(() => ({ ok: false, error: unavailable }));
   }
 
+  /** Drops the link and Chrome's push address with it. */
+  private async forget() {
+    await this.storage.write();
+    void this.push.unsubscribe().catch(() => undefined);
+  }
+
   private async disconnect(reset = false): Promise<AssistantStatus> {
     const link = await this.storage.read();
     // Stop locally first, including when offline. Never retain a token to retry.
-    if (link || reset) await this.storage.write();
+    if (link || reset) await this.forget();
     if (!link) return view();
     try {
       const reply = await post("disconnect", link.token);
@@ -292,14 +381,24 @@ export class AssistantClient {
     if (reason === "automatic" && (link.nextCheck ?? 0) > now) return view(link);
     try {
       // A final check after code expiry covers pairing just before the browser slept.
-      const { grants, deliveries, expiresAt } = parsePull(await post("pull", link.token), now);
+      const pulled = parsePull(await post("pull", link.token), now);
+      const { grants, deliveries, expiresAt, pushKey } = pulled;
       if (!grants.length && !expiresAt) {
-        await this.storage.write();
+        await this.forget();
         return view();
       }
 
       const applied: FeedSite[] = [];
-      const next: Installation = { token: link.token, grants, expiresAt, nextCheck: now + 45_000 };
+      const push = link.push && pulled.push;
+      const next: Installation = {
+        token: link.token,
+        grants,
+        expiresAt,
+        pushKey,
+        push,
+        // The server lost the address of a browser that relied on push: sign up again now.
+        ...(link.push ? {} : { pushTries: link.pushTries, pushRetryAt: link.pushRetryAt }),
+      };
       const receipts = [];
       let conflict = false;
       const access = await Promise.all(deliveries.map((item) => hasAccess(item.change.site)));
@@ -311,6 +410,10 @@ export class AssistantClient {
         if (status === "conflict") conflict = true;
         receipts.push({ requestId: item.requestId, revision: item.revision, status });
       }
+      // Woken by push, Chrome checks only now and then in case a wake-up got lost.
+      const relaxed = push && !expiresAt && !next.password && !next.permission;
+      next.nextCheck =
+        now + (relaxed ? 285_000 : detectBrowser() === "safari" ? 25_000 : 45_000);
       if (applied.length) this.changed(applied);
       await this.storage.write(next);
       link = next;
@@ -322,7 +425,7 @@ export class AssistantClient {
       return { ...view(next), conflict, applied: applied.length };
     } catch (error) {
       if (error instanceof Unlinked || (!link.grants.length && (link.expiresAt ?? 0) <= now)) {
-        await this.storage.write();
+        await this.forget();
         return view();
       }
       // Persist throttling across background restarts. A manual check skips it.

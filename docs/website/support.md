@@ -14,7 +14,7 @@ Email **info@bhron.org** or [open an issue on GitHub](https://github.com/Bhron-L
 
 **The code doesn't work.** Codes last five minutes and work once. Get a new one in the same browser.
 
-**A change says "pending".** The browser hasn't confirmed it yet. Open the browser, then choose **Check now** in ScreenFry's AI assistants settings. Chrome usually takes a few seconds and Safari about a minute.
+**A change says "pending".** The browser hasn't confirmed it yet. Open the browser, then choose **Check now** in ScreenFry's AI assistants settings. Chrome usually takes a few seconds and Safari up to half a minute.
 
 **It asks for my settings password.** Enter it only in ScreenFry, then choose **Check now**. Never type it in a chat.
 
