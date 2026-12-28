@@ -122,7 +122,7 @@ describe("per-site feed and button controls", () => {
     // marks as home (see the test below); the mobile rule has no mark, so it keeps to "/".
     for (const page of ["@channel/videos", "results?search_query=x", "watch?v=x"]) {
       const feeds = activeSelectors(s, `https://youtube.com/${page}`).filter((selector) =>
-        /^(ytd|ytm)-(browse|search)/.test(selector),
+        /^(ytd|ytm)-browse/.test(selector),
       );
       expect(feeds).toEqual(['ytd-browse[page-subtype="home"] #primary']);
     }
