@@ -7,6 +7,8 @@ Add changes under "Unreleased"; a release turns that heading into its version
 
 ## Unreleased
 
+## 1.2.2
+
 - **Fixed: YouTube's home feed flashed up after a search.** YouTube changes the address before it changes the page, so for about a second the hidden home feed showed and could be read or screenshotted. The home and subscriptions feeds now stay hidden until YouTube has actually left them.
 
 ## 1.2.1
