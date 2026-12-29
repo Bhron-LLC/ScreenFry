@@ -266,6 +266,21 @@ describe("optional assistant delivery in the shared extension background", () =>
     ]);
   });
 
+  it("keeps listening through many changes in a row", async () => {
+    const { client, network, pair, check, reply, minutes } = fixture();
+    await pair();
+    reply(pull());
+    await check();
+    for (let i = 1; i <= 6; i++) {
+      reply({ ready: true });
+      reply(pull([limit(i, 10 + i)]));
+      reply({ ok: true });
+    }
+    network.mockRejectedValue(new Error("offline"));
+    await client.listen();
+    expect(await minutes()).toBe(16);
+  });
+
   it("never spins on a held request and leaves the regular check working", async () => {
     const { client, vault, pair, check, reply, network, queryState, advance } = fixture();
     await pair();

@@ -263,7 +263,7 @@ export class AssistantClient {
     if (this.listening || detectBrowser() !== "chrome") return;
     this.listening = true;
     try {
-      // Never spin if a change somehow stays pending. The next heartbeat starts over.
+      // Never spin if a change somehow stays pending. Several real changes in a row are fine. The next heartbeat starts over.
       for (let prompts = 0; prompts < 3; ) {
         const link = await this.storage.read();
         if (!link?.grants.length || link.push || (link.retryAt ?? 0) > this.ctx.now()) return;
@@ -273,8 +273,8 @@ export class AssistantClient {
         const started = this.ctx.now();
         const { ready } = await post("wait", link.token, {}, 28_000);
         if (ready === true) {
-          prompts++;
-          await this.serialize(() => this.refresh("prompted"));
+          const { applied } = await this.serialize(() => this.refresh("prompted"));
+          prompts = applied ? 0 : prompts + 1;
         } else if (ready === false && this.ctx.now() - started > 10_000) prompts = 0;
         else return;
       }
