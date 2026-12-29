@@ -518,6 +518,47 @@ try {
     "short-form modal",
   );
   check("short-form player modal is blocked even without a Shorts URL", true);
+  // YouTube changes the address first and swaps the page once the next one has loaded.
+  feeds = (await getState()).feedSettings;
+  feeds.sites.youtube.home = true;
+  await send({ type: "SET_FEEDS", feedSettings: feeds });
+  const leaving = await open(site("/"));
+  await evaluate(
+    leaving.session,
+    `document.body.insertAdjacentHTML('beforeend','<ytd-browse page-subtype="home"><div id="primary">Home feed</div></ytd-browse>')`,
+  );
+  await sleep(400);
+  const feedShown = await evaluate(
+    leaving.session,
+    `new Promise(resolve=>{
+      const feed=document.querySelector('ytd-browse #primary');
+      let shown=feed.getClientRects().length>0;
+      history.pushState({},'','/results?search_query=test');
+      document.dispatchEvent(new Event('yt-navigate-start'));
+      const end=performance.now()+1500;
+      const look=()=>{
+        shown||=feed.getClientRects().length>0;
+        performance.now()<end?setTimeout(look,16):resolve(shown);
+      };
+      look();
+    })`,
+  );
+  check("YouTube's home feed stays hidden while a search is loading", feedShown === false);
+  await evaluate(
+    leaving.session,
+    `document.querySelector('ytd-browse').setAttribute('page-subtype','channels');document.body.insertAdjacentHTML('beforeend','<ytd-search><div id="primary">Results</div></ytd-search>')`,
+  );
+  await sleep(400);
+  check(
+    "search results and channels show with the home feed hidden",
+    await evaluate(
+      leaving.session,
+      `[...document.querySelectorAll('ytd-search #primary,ytd-browse #primary')].every(e=>e.getClientRects().length>0)`,
+    ),
+  );
+  await cdp("Target.closeTarget", { targetId: leaving.id });
+  feeds.sites.youtube.home = false;
+  await send({ type: "SET_FEEDS", feedSettings: feeds });
   feeds = (await getState()).feedSettings;
   feeds.sites.youtube.shortsFromLinks = true;
   await send({ type: "SET_FEEDS", feedSettings: feeds });
