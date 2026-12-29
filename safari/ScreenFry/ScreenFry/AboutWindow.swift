@@ -71,7 +71,7 @@ enum AboutWindow {
             heading("What it does"),
             paragraph("ScreenFry hides feeds, Shorts, Reels and distracting buttons on social websites while search, links and messages keep working. It sets daily website limits, lets you choose when websites are open, with Fry Time for a little guilt-free scrolling, and lets you earn time on a website that’s good for you. This app carries the Safari and Chrome extensions, keeps them up to date together, and moves your setups between browsers."),
             heading("On this Mac"),
-            paragraph("Each browser keeps its own settings, usage and optional password; Safari and Chrome don’t share them. Time counts on the focused tab and while audio or video plays. There are no accounts, servers or analytics, and nothing leaves your Mac."),
+            paragraph("Each browser keeps its own settings, usage and optional password; Safari and Chrome don’t share them. Time counts on the focused tab and while audio or video plays. There are no accounts or analytics. If you connect an AI assistant, ScreenFry’s server handles only the changes you ask it for. Your usage, history and password stay on your Mac."),
             heading("Made by"),
             credits,
             link, done,
