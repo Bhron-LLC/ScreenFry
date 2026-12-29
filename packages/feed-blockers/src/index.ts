@@ -803,6 +803,13 @@ export function siteFor(host: string): SiteDefinition | undefined {
     site.domains.some((domain) => hostMatchesDomain(host, domain)),
   );
 }
+/**
+ * Selectors that name the page through the website's own mark (YouTube's page-subtype) stay
+ * on at every address, whatever `when` says. The address alone isn't enough: YouTube changes
+ * it first and leaves the old page up until the next one loads, which showed the hidden home
+ * feed for a second after every search.
+ */
+const marksPage = (selector: string) => selector.includes("[page-subtype=");
 export function enabledElements(
   settings: FeedSettings,
   href: string,
@@ -826,9 +833,13 @@ export function enabledElements(
         on[key] &&
         key !== lifted &&
         (!value.requires || on[value.requires]) &&
-        (!value.when || value.when(url)),
+        (!value.when || value.when(url) || value.selectors.some(marksPage)),
     )
-    .map(([, value]) => value);
+    .map(([, value]) =>
+      value.when && !value.when(url)
+        ? { ...value, selectors: value.selectors.filter(marksPage) }
+        : value,
+    );
 }
 /** The site's research mode, when it is switched on (and so is the block it loosens). */
 export function researchMode(
