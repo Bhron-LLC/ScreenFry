@@ -122,6 +122,8 @@ const at =
     paths.includes(path(url));
 /** YouTube pages without a video player: feeds, search, channels. */
 const awayFromPlayer = (url: URL) => !/^\/(watch|live|shorts|embed|clip)(\/|$)/.test(url.pathname);
+/** YouTube's pages for one video, with recommendations beside it. */
+const besidePlayer = (url: URL) => /^\/(watch|live)(\/|$)/.test(url.pathname);
 const element = (
   label: string,
   group: string,
@@ -210,8 +212,20 @@ export const siteDefinitions: SiteDefinition[] = [
           ],
           when: at("/results"),
         },
-        // Other feeds, and the mobile site. Never on a page with a player: hiding ad boxes
-        // there can bring up YouTube's "ad blockers aren't allowed" message (Samir's report).
+        // Ad cards among the videos beside the player, so in practice during Fry Time: when the
+        // recommendations are hidden, these are too. Only the cards, by element name: YouTube
+        // plants empty decoys (#player-ads, .ytd-ad-slot-renderer and others, listed in
+        // tests/sponsored.test.ts) and shows its "ad blockers aren't allowed" message when one is
+        // hidden. Never hide those; an earlier version hid #player-ads, and the message came up.
+        {
+          selectors: [
+            "ytd-watch-flexy #related ytd-ad-slot-renderer",
+            "ytd-watch-flexy #related ytd-in-feed-ad-layout-renderer",
+          ],
+          when: besidePlayer,
+          coveredBy: ["recommendations"],
+        },
+        // Other feeds, and the mobile site.
         {
           selectors: [
             "ytd-ad-slot-renderer",

@@ -40,21 +40,47 @@ describe("Hide sponsored posts and ads", () => {
     expect(migrateState(structuredClone(upgraded)).feedSettings.sites.youtube.sponsored).toBe(false);
   });
 
-  it("hides YouTube's ad cards in the home grid and search, never on a video's page", () => {
+  it("hides YouTube's ad cards in the home grid and search", () => {
     const feeds = createDefaultState().feedSettings;
     expect(buildBlockingCss(feeds, home)).toContain(adCell);
     expect(buildBlockingCss(feeds, search)).toContain("ytd-search-pyv-renderer");
     expect(buildBlockingCss(feeds, home)).not.toContain("ytd-search-pyv-renderer");
     expect(buildBlockingCss(feeds, "https://www.youtube.com/feed/subscriptions")).toContain("ytd-ad-slot-renderer");
-    // Hiding ad boxes beside a player can bring up YouTube's ad blocker message, so nothing there,
-    // with "Hide banner ads" on too.
-    feeds.sites.youtube.ads = true;
-    for (const page of [watch, "https://www.youtube.com/live/abc", "https://www.youtube.com/shorts/abc", "https://www.youtube.com/embed/abc"])
-      expect(buildBlockingCss(feeds, page)).toBe("");
-    feeds.sites.youtube.ads = false;
     // Turned off: nothing at all.
     feeds.sites.youtube.sponsored = false;
     expect(buildBlockingCss(feeds, home)).toBe("");
+    expect(buildBlockingCss(feeds, watch)).toBe("");
+  });
+
+  it("hides the ad cards beside a video only while its recommendations show", () => {
+    const sideAd = "ytd-watch-flexy #related ytd-ad-slot-renderer";
+    const feeds = createDefaultState().feedSettings;
+    for (const page of [watch, "https://www.youtube.com/live/abc"]) expect(buildBlockingCss(feeds, page)).toContain(sideAd);
+    for (const page of ["https://www.youtube.com/shorts/abc", "https://www.youtube.com/embed/abc"])
+      expect(buildBlockingCss(feeds, page)).toBe("");
+    // Recommendations hidden: the ads are inside them, so there's no ad rule at all.
+    feeds.sites.youtube.recommendations = true;
+    expect(buildBlockingCss(feeds, watch)).not.toContain("ad-slot");
+
+    // Fry Time brings the recommendations back, and the ad rule with them.
+    const s = stateWith([rule({ dailyAllowance: undefined })], {
+      windows: [{ id: "fry", label: "Fry", enabled: true, domains: ["youtube.com"], days: [0, 1, 2, 3, 4, 5, 6], startMinute: 19 * 60, endMinute: 21 * 60, mode: "free" }],
+    });
+    s.feedSettings.sites.youtube.recommendations = true;
+    expect(buildBlockingCss(effectiveFeedSettings(s, watch, at(2026, 10, 3, 18, 0)), watch)).not.toContain(sideAd);
+    expect(buildBlockingCss(effectiveFeedSettings(s, watch, at(2026, 10, 3, 19, 30)), watch)).toContain(sideAd);
+  });
+
+  // YouTube adds each of these to an otherwise empty part of <body>, checks whether it's hidden,
+  // and removes it (read from its page code, December 2026). A hidden decoy brings up its
+  // "ad blockers aren't allowed" message, on any page. Only the element itself counts.
+  it("never hides one of YouTube's decoy ad boxes", () => {
+    const decoys = [/#player-ads$/, /\.ytd-ad-slot-renderer$/, /(^|\s)ytlr-banner-cta-renderer$/];
+    const feeds = createDefaultState().feedSettings;
+    feeds.sites.youtube.ads = true;
+    for (const page of [home, search, watch, "https://www.youtube.com/live/abc", "https://www.youtube.com/feed/subscriptions", "https://www.youtube.com/@someone"])
+      for (const line of buildBlockingCss(feeds, page).split("\n"))
+        for (const decoy of decoys) expect(line.replace(/\{.*$/, "")).not.toMatch(decoy);
   });
 
   it("skips the home grid's ad rules when the home feed is hidden anyway", () => {
