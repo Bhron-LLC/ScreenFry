@@ -75,6 +75,7 @@ Samir's request: hide sponsored and promoted posts in feeds, search and recommen
   - Reddit home 3/3, Popular 5/5, a subreddit 8/8, a post page (the ad among comments, and the sidebar ad); search showed none.
   - X home: 7 of 7 promoted posts, no false matches among 36 posts (13 ordinary video posts left alone); the sidebar's promoted trend is now covered too. X search showed no promoted posts to test.
 - [x] Facebook: reads each post's hidden labels (any `aria-labelledby` piece, or an `aria-label`) and hides the post when one says "Ad" or "Sponsored". The label shape was seen live once (an "Ad" post among timestamped ones); a second session had no ads in 50 posts to confirm against, and Facebook changes the post layout between loads, so re-check when an ad shows.
+- [x] YouTube's side ads (Samir's request, December 2026) without its "ad blockers aren't allowed" message: YouTube adds decoy boxes to the page (`#player-ads`, `.ytd-ad-slot-renderer`, `ytlr-banner-cta-renderer`) and checks whether they're hidden. An earlier beta hid `#player-ads`. The rule now hides only the real ad cards among the recommendations, only while those show (Fry Time, or the switch off), and tests keep every YouTube rule off the decoys. YouTube also has checks that don't involve hiding, and can change the decoys.
 - [ ] Instagram, TikTok, LinkedIn, Quora: not tested yet (the Mac's screen locked).
 
 ## Working on this branch

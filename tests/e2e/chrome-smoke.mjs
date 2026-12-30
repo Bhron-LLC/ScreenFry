@@ -640,6 +640,34 @@ try {
     "short-form modal",
   );
   check("short-form player modal is blocked even without a Shorts URL", true);
+  // The ad cards beside a video go, and YouTube's decoy ad boxes stay: it adds one to the page,
+  // looks at whether it's hidden, and shows its ad blocker message if so.
+  const beside = await open(site("/watch?v=side-ads"));
+  await evaluate(
+    beside.session,
+    `document.body.insertAdjacentHTML('beforeend','<ytd-watch-flexy><div id="related"><div id="player-ads">Ad box</div><ytd-ad-slot-renderer>Sponsored</ytd-ad-slot-renderer><yt-lockup-view-model>A video</yt-lockup-view-model></div></ytd-watch-flexy>')`,
+  );
+  await sleep(400);
+  const besideShown = (selector) =>
+    evaluate(beside.session, `document.querySelector(${JSON.stringify(selector)}).getClientRects().length>0`);
+  check(
+    "YouTube's ad cards beside a video are hidden, and the videos aren't",
+    !(await besideShown("#related ytd-ad-slot-renderer")) && (await besideShown("#related yt-lockup-view-model")),
+  );
+  check(
+    "YouTube's decoy ad boxes aren't hidden",
+    await evaluate(
+      beside.session,
+      `['<div id="player-ads"></div>','<div class="ytd-ad-slot-renderer"></div>','<ytlr-banner-cta-renderer></ytlr-banner-cta-renderer>'].every(html=>{
+        document.body.insertAdjacentHTML('beforeend',html);
+        const decoy=document.body.lastElementChild;
+        const display=getComputedStyle(decoy).display;
+        decoy.remove();
+        return display!=='none';
+      })`,
+    ),
+  );
+  await cdp("Target.closeTarget", { targetId: beside.id });
   // YouTube changes the address first and swaps the page once the next one has loaded.
   feeds = (await getState()).feedSettings;
   feeds.sites.youtube.home = true;
